@@ -708,7 +708,8 @@ export const tplQuran = /* html */ `
         <p class="text-[10px] leading-tight text-muted">catatan terakhir</p>
       </div>
     </div>
-    <input id="khatam-target" v-model="khatamTarget" type="date" class="input mt-4 !min-h-9 !py-1 !text-xs" aria-label="Target tanggal khatam" @change="saveKhatam" />
+    <label class="label mt-4" for="khatam-target">Target tanggal khatam</label>
+    <input id="khatam-target" v-model="khatamTarget" type="date" class="input !min-h-9 !py-1 !text-xs" @change="saveKhatam" />
   </section>
 
   <section class="card space-y-3 px-4 py-4">

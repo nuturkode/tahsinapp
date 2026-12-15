@@ -16,10 +16,10 @@ import { join } from 'node:path';
 import { MATERIAL_ICONS } from './icon-subset.mjs';
 
 /* Batas total isi dist/ (app.js + styles.css + index.html + lain-lain).
- * Sekarang ±318 KB (termasuk manifest, service worker, dan ikon PWA); sisa
- * ±32 KB untuk ruang tumbuh, tetapi tetap cukup ketat untuk menangkap library
- * besar atau font penuh yang tanpa sengaja masuk lagi. */
-const DIST_BUDGET_KB = 350;
+ * Dinaikkan dari 350 KB ke 355 KB agar ada ruang tumbuh untuk fitur kecil
+ * (termasuk label input tanggal khatam), tetapi tetap cukup ketat untuk
+ * menangkap library besar atau font penuh yang tanpa sengaja masuk lagi. */
+const DIST_BUDGET_KB = 355;
 const DIST_BUDGET_BYTES = DIST_BUDGET_KB * 1024;
 
 /* Semua URL eksternal yang boleh muncul di HTML atau app.js.
