@@ -7,10 +7,11 @@
  *
  * Jalankan: npm run build:js
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { compile } from '@vue/compiler-dom';
 import * as tpls from '../src/js/templates.js';
+import { findRawTemplateLiteralSlashes } from './check-template-slashes.mjs';
 
 const IMPORT_RE = /^import\s*\{([^}]*)\}\s*from\s*"vue"\s*$/m;
 
@@ -59,7 +60,7 @@ const vueTemplatesPlugin = {
   }
 };
 
-await build({
+const result = await build({
   entryPoints: ['src/js/main.js'],
   bundle: true,
   format: 'iife',
@@ -72,6 +73,7 @@ await build({
     __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false'
   },
   plugins: [vueTemplatesPlugin],
+  write: false,
   logLevel: 'error'
 });
 
@@ -79,8 +81,24 @@ await build({
  * dianggap awal komentar baris, sehingga sisa baris terhapus saat halaman
  * disajikan lewat Apps Script. Tulis "://" sebagai ":\/\/" agar tidak ada
  * "//" mentah; nilainya tetap sama di string, template literal, dan regex. */
-const bundle = readFileSync('dist/app.js', 'utf8');
+const bundle = result.outputFiles[0].text;
 const safeBundle = bundle.split('://').join(String.raw`:\/\/`);
-if (safeBundle !== bundle) writeFileSync('dist/app.js', safeBundle);
+
+/* Pengaman: setelah escape URL, "//" apa pun yang masih tersisa di dalam
+ * template literal akan merusak skrip di HtmlService. Gagalkan build sebelum
+ * bundel ditulis ke dist/ (dan sebelum gas:release mem-push ke Apps Script). */
+const rawSlashes = findRawTemplateLiteralSlashes(safeBundle);
+if (rawSlashes.length) {
+  console.error(`\n✗ ${rawSlashes.length} template literal berisi "//" mentah (akan terpotong di HtmlService Apps Script):`);
+  for (const hit of rawSlashes.slice(0, 20)) {
+    console.error(`  baris ${hit.line}:${hit.column} · ${hit.snippet}`);
+  }
+  if (rawSlashes.length > 20) console.error(`  … dan ${rawSlashes.length - 20} lainnya`);
+  console.error('  Tulis "//" di template literal sebagai "\\/\\/" atau hindari "//" mentah.');
+  process.exit(1);
+}
+
+mkdirSync('dist', { recursive: true });
+writeFileSync('dist/app.js', safeBundle);
 
 console.log('dist/app.js siap (Vue runtime + template terkompilasi)');
