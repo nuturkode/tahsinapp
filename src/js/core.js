@@ -199,6 +199,7 @@ const QUEUEABLE_ACTIONS = [
   'ramadhan.save',
   'profile.save',
   'journal.save',
+  'fasting.save',
   'quran.read',
   'quran.log',
   'qadha.adjust',
@@ -807,6 +808,16 @@ export const QADHA_KINDS = [
   { key: 'maghrib', label: 'Maghrib' },
   { key: 'isya', label: 'Isya' },
   { key: 'puasa', label: 'Puasa' }
+];
+
+export const FASTING_TYPES = [
+  { key: 'ramadhan', label: 'Ramadhan' },
+  { key: 'senin-kamis', label: 'Senin/Kamis' },
+  { key: 'ayyamul-bidh', label: 'Ayyamul Bidh' },
+  { key: 'arafah', label: 'Arafah' },
+  { key: 'asyura', label: 'Asyura' },
+  { key: 'qadha', label: 'Qadha' },
+  { key: 'sunnah', label: 'Puasa sunnah lain' }
 ];
 
 /** Jarak ulang murojaah (hari) — bertingkat seperti pengulangan berjarak. */

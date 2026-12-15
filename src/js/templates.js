@@ -288,7 +288,7 @@ export const tplDashboard = /* html */ `
       </span>
       <span class="min-w-0">
         <span class="block truncate text-sm font-semibold">Kalender hijriah</span>
-        <span class="block text-[11px] text-muted">Hari besar &amp; puasa sunnah</span>
+        <span class="block text-[11px] text-muted">Hari besar, puasa sunnah &amp; puasa harian</span>
       </span>
     </button>
     <button type="button" class="card flex items-center gap-3 px-4 py-3 text-left transition hover:border-brand/40" @click="go('quran')">
@@ -1009,6 +1009,57 @@ export const tplKalender = /* html */ `
     <p v-if="selected.event" class="mt-2 rounded-lg bg-gold-soft px-3 py-2 text-xs font-semibold text-[#7a5f0e]">{{ selected.event }}</p>
     <p v-if="selected.fasting" class="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-xs font-semibold text-brand dark:bg-[#103328] dark:text-[#7fdcc4]">{{ selected.fasting.label }}</p>
     <p v-if="selected.note" class="mt-2 text-[11px] text-muted">{{ selected.note }}</p>
+  </section>
+
+  <section v-if="selected" class="card px-4 py-4">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold">Catat puasa</h2>
+        <p class="mt-0.5 text-[11px] text-muted">{{ longDate(selected.date) }}</p>
+      </div>
+      <span v-if="selectedFasting" class="chip" :class="{ 'chip-active': selectedFasting.status === 'puasa' }">
+        {{ selectedFasting.status === 'puasa' ? 'Berpuasa' : 'Batal' }}
+      </span>
+    </div>
+    <p v-if="isFutureSelected" class="mt-3 rounded-xl bg-brand-soft/60 px-3 py-2 text-xs text-muted dark:bg-[#103328]">
+      Tanggal yang belum terjadi belum bisa dicatat.
+    </p>
+    <template v-else>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="fasting-type">Jenis puasa</label>
+          <select id="fasting-type" v-model="fastingForm.type" class="input">
+            <option v-for="t in fastingTypes" :key="t.key" :value="t.key">{{ t.label }}</option>
+          </select>
+        </div>
+        <div>
+          <p class="label">Status</p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="chip flex-1 justify-center"
+              :class="{ 'chip-active': selectedFasting && selectedFasting.status === 'puasa' }"
+              :disabled="fastingSaving"
+              @click="saveFasting('puasa')"
+            >
+              {{ fastingSaving ? 'Menyimpan…' : 'Puasa' }}
+            </button>
+            <button
+              type="button"
+              class="chip flex-1 justify-center"
+              :class="{ 'chip-active': selectedFasting && selectedFasting.status === 'batal' }"
+              :disabled="fastingSaving"
+              @click="saveFasting('batal')"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      </div>
+      <p v-if="selectedFasting" class="mt-2 text-[11px] text-muted">
+        Tersimpan: {{ fastingLabel(selectedFasting.type) }} · {{ selectedFasting.status === 'puasa' ? 'Berpuasa' : 'Batal' }}
+      </p>
+    </template>
   </section>
 
   <section class="card px-4 py-4">

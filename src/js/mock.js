@@ -8,6 +8,7 @@ import {
   SURAHS,
   SUNNAH_TYPES,
   QADHA_KINDS,
+  FASTING_TYPES,
   HAFALAN_INTERVALS,
   addDaysISO,
   dayScore,
@@ -15,6 +16,7 @@ import {
   hijriFor,
   hijriEvent,
   fastingForHijri,
+  HARAM_FASTING,
   ramadhanMeta,
   parseISO,
   timeToMinutes,
@@ -416,6 +418,7 @@ function load() {
   raw.family = raw.family || seedFamily(today);
   raw.targets = raw.targets || seedTargets(today);
   raw.journal = raw.journal || {};
+  raw.fastings = raw.fastings || {};
   raw.sunnah = raw.sunnah || {};
   raw.qadha = raw.qadha || seedQadha();
   raw.hafalan = raw.hafalan || [];
@@ -1120,7 +1123,49 @@ export async function mockApi(action, payload = {}) {
     case 'hijri.month': {
       const year = Number(payload.year) || new Date().getFullYear();
       const month = Number(payload.month) || new Date().getMonth() + 1;
-      return hijriMonth(year, month);
+      const out = hijriMonth(year, month);
+      const prefix = `${year}-${pad2(month)}`;
+      out.fastings = {};
+      Object.keys(db.fastings || {}).forEach((date) => {
+        if (date.indexOf(prefix) !== 0) return;
+        const row = db.fastings[date];
+        if (row) out.fastings[date] = { date, type: row.type, status: row.status };
+      });
+      return out;
+    }
+    case 'fasting.save': {
+      const date = payload.date ? String(payload.date) : today;
+      const parts = date.split('-').map(Number);
+      const parsed = new Date(parts[0], parts[1] - 1, parts[2]);
+      const valid =
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        parsed.getFullYear() === parts[0] &&
+        parsed.getMonth() === parts[1] - 1 &&
+        parsed.getDate() === parts[2];
+      if (!valid) throw { code: 'BAD_DATE', message: 'Tanggal tidak valid.' };
+      if (date > today) throw { code: 'DATE_FUTURE', message: 'Tidak bisa mencatat puasa untuk tanggal yang belum terjadi.' };
+      if (date < addDaysISO(today, -365)) throw { code: 'DATE_OLD', message: 'Tanggal terlalu lama (maksimal 1 tahun).' };
+      const status = String(payload.status || '');
+      if (!['puasa', 'batal'].includes(status)) throw { code: 'BAD_STATUS', message: 'Status puasa tidak valid.' };
+      const hijri = hijriFor(date, profile.hijriAdj);
+      let suggested = 'sunnah';
+      if (hijri.month === 9) suggested = 'ramadhan';
+      else {
+        const rec = fastingForHijri(hijri, parseISO(date).getDay());
+        if (rec) suggested = rec.type;
+      }
+      const type = payload.type ? String(payload.type) : suggested;
+      if (!FASTING_TYPES.some((item) => item.key === type)) {
+        throw { code: 'BAD_TYPE', message: 'Jenis puasa tidak dikenali.' };
+      }
+      if (status === 'puasa' && HARAM_FASTING[`${hijri.month}-${hijri.day}`]) {
+        throw { code: 'FASTING_PROHIBITED', message: 'Hari ini dilarang berpuasa.' };
+      }
+      const entry = { date, type, status };
+      db.fastings = db.fastings || {};
+      db.fastings[date] = entry;
+      save(db);
+      return { date, entry };
     }
     case 'profile.save': {
       Object.assign(db.profile, payload || {});

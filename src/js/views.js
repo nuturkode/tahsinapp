@@ -22,6 +22,7 @@ import {
   applyBootstrap,
   SURAHS,
   SUNNAH_TYPES,
+  FASTING_TYPES,
   ramadhanMeta,
   CARD_PALETTES,
   countdownTo,
@@ -1077,6 +1078,12 @@ export const KalenderView = {
 
     const days = computed(() => data.value.days || []);
     const events = computed(() => data.value.events || []);
+    const fastings = computed(() => data.value.fastings || {});
+    const fastingTypes = FASTING_TYPES;
+    const fastingForm = reactive({ type: 'sunnah' });
+    const fastingSaving = ref(false);
+    const selectedFasting = computed(() => (selected.value && fastings.value[selected.value.date]) || null);
+    const isFutureSelected = computed(() => Boolean(selected.value && selected.value.date > today));
     const hijriMonthLabel = computed(() => {
       const names = [];
       days.value.forEach((d) => {
@@ -1108,13 +1115,47 @@ export const KalenderView = {
       return 'bg-transparent';
     }
 
+    function fastingLabel(type) {
+      const found = FASTING_TYPES.find((item) => item.key === type);
+      return found ? found.label : 'Puasa';
+    }
+
+    function suggestedFastingType(day) {
+      if (!day) return 'sunnah';
+      if (day.hijri && day.hijri.month === 9) return 'ramadhan';
+      return day.fasting && day.fasting.type ? day.fasting.type : 'sunnah';
+    }
+
+    function syncFastingForm() {
+      const entry = selectedFasting.value;
+      fastingForm.type = entry ? entry.type : suggestedFastingType(selected.value);
+    }
+
+    watch(selected, syncFastingForm);
+
     async function load() {
       try {
         data.value = await api('hijri.month', { year: cursor.year, month: cursor.month });
         const match = days.value.find((d) => d.date === today);
         selected.value = match || days.value[0] || null;
+        syncFastingForm();
       } catch (err) {
         alertError(err);
+      }
+    }
+
+    async function saveFasting(status) {
+      if (!selected.value || isFutureSelected.value || fastingSaving.value) return;
+      fastingSaving.value = true;
+      try {
+        const out = await api('fasting.save', { date: selected.value.date, type: fastingForm.type, status });
+        const entry = (out && out.entry) || { date: selected.value.date, type: fastingForm.type, status };
+        data.value = { ...data.value, fastings: { ...(data.value.fastings || {}), [entry.date]: entry } };
+        toast(status === 'puasa' ? 'Puasa tercatat' : 'Puasa ditandai batal');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        fastingSaving.value = false;
       }
     }
 
@@ -1163,6 +1204,14 @@ export const KalenderView = {
       longDate,
       dayClass,
       dotClass,
+      fastings,
+      fastingTypes,
+      fastingForm,
+      fastingSaving,
+      selectedFasting,
+      isFutureSelected,
+      fastingLabel,
+      saveFasting,
       shiftMonth,
       shortDate: fmtDateShort
     };

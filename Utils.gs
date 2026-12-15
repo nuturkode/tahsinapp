@@ -36,6 +36,19 @@ function parseISO_(iso) {
   return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
 }
 
+/** Tanggal YYYY-MM-DD yang benar-benar ada di kalender (mis. menolak 31 Feb). */
+function isValidISODate_(iso) {
+  var text = String(iso || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  var parts = text.split('-');
+  var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return (
+    date.getFullYear() === Number(parts[0]) &&
+    date.getMonth() === Number(parts[1]) - 1 &&
+    date.getDate() === Number(parts[2])
+  );
+}
+
 function addDaysISO_(iso, days) {
   var date = parseISO_(iso);
   date.setDate(date.getDate() + Number(days));

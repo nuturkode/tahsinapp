@@ -268,10 +268,17 @@ var ROUTES = {
     return reviewHafalan_(user, payload);
   },
 
-  'hijri.month': function (payload) {
+  'fasting.save': function (payload, user) {
+    var profile = getProfile_(user);
+    return saveFasting_(user, profile, payload);
+  },
+
+  'hijri.month': function (payload, user) {
     var year = clamp_(payload.year, 2000, 2100, Number(todayISO_().slice(0, 4)));
     var month = clamp_(payload.month, 1, 12, Number(todayISO_().slice(5, 7)));
-    return hijriMonth_(year, month);
+    var out = hijriMonth_(year, month);
+    out.fastings = fastingMonth_(user, year, month);
+    return out;
   },
 
   'family.list': function (payload, user) {

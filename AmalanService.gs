@@ -19,6 +19,18 @@ var QADHA_KINDS = [
   { key: 'puasa', label: 'Puasa' }
 ];
 
+var FASTING_TYPES = [
+  { key: 'ramadhan', label: 'Ramadhan' },
+  { key: 'senin-kamis', label: 'Senin/Kamis' },
+  { key: 'ayyamul-bidh', label: 'Ayyamul Bidh' },
+  { key: 'arafah', label: 'Arafah' },
+  { key: 'asyura', label: 'Asyura' },
+  { key: 'qadha', label: 'Qadha' },
+  { key: 'sunnah', label: 'Puasa sunnah lain' }
+];
+
+var FASTING_STATUSES = ['puasa', 'batal'];
+
 var HAFALAN_INTERVALS = [1, 3, 7, 14, 30];
 
 var HIJRI_EVENTS = {
@@ -264,6 +276,91 @@ function fastingForHijri_(hijri, weekdayIndex) {
   }
   if (weekdayIndex === 1 || weekdayIndex === 4) return { type: 'senin-kamis', label: 'Puasa Senin/Kamis' };
   return null;
+}
+
+function fastingTypeKnown_(type) {
+  for (var i = 0; i < FASTING_TYPES.length; i++) {
+    if (FASTING_TYPES[i].key === type) return true;
+  }
+  return false;
+}
+
+function suggestedFastingType_(date, profile) {
+  var hijri = hijriFromISO_(date, profile.hijri_adj);
+  if (hijri.month === 9) return 'ramadhan';
+  var rec = fastingForHijri_(hijri, parseISO_(date).getDay());
+  return rec ? rec.type : 'sunnah';
+}
+
+function fastingMonth_(user, year, month) {
+  var prefix = year + '-' + pad2_(month);
+  var map = {};
+  readTable_('FastingLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var date = String(row.date);
+    if (date.indexOf(prefix) !== 0) return;
+    var status = String(row.status || '');
+    if (FASTING_STATUSES.indexOf(status) < 0) return;
+    map[date] = {
+      date: date,
+      type: String(row.type || 'sunnah'),
+      status: status
+    };
+  });
+  return map;
+}
+
+function saveFasting_(user, profile, payload) {
+  var date = payload.date ? String(payload.date) : todayISO_();
+  if (!isValidISODate_(date)) throw userError_('BAD_DATE', 'Tanggal tidak valid.');
+  if (date > todayISO_()) {
+    throw userError_('DATE_FUTURE', 'Tidak bisa mencatat puasa untuk tanggal yang belum terjadi.');
+  }
+  if (date < addDaysISO_(todayISO_(), -365)) {
+    throw userError_('DATE_OLD', 'Tanggal terlalu lama (maksimal 1 tahun).');
+  }
+
+  var status = String(payload.status || '');
+  if (FASTING_STATUSES.indexOf(status) < 0) throw userError_('BAD_STATUS', 'Status puasa tidak valid.');
+
+  var type = payload.type ? String(payload.type) : suggestedFastingType_(date, profile);
+  if (!fastingTypeKnown_(type)) throw userError_('BAD_TYPE', 'Jenis puasa tidak dikenali.');
+
+  var hijri = hijriFromISO_(date, profile.hijri_adj);
+  if (status === 'puasa' && HARAM_FASTING_DAYS[hijri.month + '-' + hijri.day]) {
+    throw userError_('FASTING_PROHIBITED', 'Hari ini dilarang berpuasa.');
+  }
+
+  var logId = user.id + '|' + date;
+  var updatedAt = nowIso_();
+  withLock_(function () {
+    var exists = false;
+    var rows = readTable_('FastingLog');
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].log_id) === logId) {
+        exists = true;
+        break;
+      }
+    }
+    if (exists) {
+      updateRow_('FastingLog', 'log_id', logId, {
+        type: type,
+        status: status,
+        updated_at: updatedAt
+      });
+    } else {
+      appendRow_('FastingLog', {
+        log_id: logId,
+        user_id: user.id,
+        date: date,
+        type: type,
+        status: status,
+        updated_at: updatedAt
+      });
+    }
+  });
+
+  return { date: date, entry: { date: date, type: type, status: status } };
 }
 
 function hijriMonth_(year, month) {
