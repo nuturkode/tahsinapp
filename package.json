@@ -14,6 +14,7 @@
     "check": "node tools/check-templates.mjs && node tools/check-budget.mjs",
     "icons:fetch": "node tools/fetch-icon-font.mjs",
     "smoke": "node tools/smoke.mjs",
+    "audit:p95": "node tools/audit-p95.mjs",
     "dev": "npm run build && node tools/serve.mjs",
     "gas:init": "node tools/gas-init.mjs",
     "gas:login": "clasp login",
