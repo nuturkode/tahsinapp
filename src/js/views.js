@@ -30,6 +30,7 @@ import {
   reactive,
   ref,
   computed,
+  watch,
   onMounted,
   onUnmounted,
   nextTick
@@ -234,6 +235,22 @@ export const SholatView = {
     const sunnahTypes = SUNNAH_TYPES;
     const sunnah = ref({ ...(state.sunnah || {}) });
     const qadha = ref((state.qadha || []).slice());
+    // Ikuti data bootstrap terbaru: snapshot sesi bisa dilukis lebih dulu
+    // sebelum bootstrap selesai, dan salinan lokal harus ikut diperbarui.
+    watch(
+      () => state.sunnah,
+      (value) => {
+        sunnah.value = { ...(value || {}) };
+      },
+      { deep: true }
+    );
+    watch(
+      () => state.qadha,
+      (value) => {
+        qadha.value = (value || []).slice();
+      },
+      { deep: true }
+    );
     const sunnahTotal = computed(() => SUNNAH_TYPES.reduce((a, t) => a + (Number(sunnah.value[t.key]) || 0), 0));
     const qadhaTotal = computed(() => qadha.value.reduce((a, q) => a + (Number(q.remaining) || 0), 0));
 
