@@ -873,14 +873,21 @@ export const LaporanView = {
       }
     }
 
-    const fastingTypeSummary = computed(() => {
+    const fastingTypeRows = computed(() => {
       const types = (report.value && report.value.fasting && report.value.fasting.types) || {};
       return Object.keys(types)
         .filter((key) => Number(types[key]) > 0)
-        .sort((a, b) => Number(types[b]) - Number(types[a]) || a.localeCompare(b))
-        .map((key) => `${fastingTypeLabel(key)} ${types[key]}`)
-        .join(' · ');
+        .sort(
+          (a, b) =>
+            Number(types[b]) - Number(types[a]) ||
+            fastingTypeLabel(a).localeCompare(fastingTypeLabel(b))
+        )
+        .map((key) => ({ key, label: fastingTypeLabel(key), days: Number(types[key]) }));
     });
+
+    const fastingTypeSummary = computed(() =>
+      fastingTypeRows.value.map((row) => `${row.label} ${row.days} hari`).join(' · ')
+    );
 
     async function setStyle(patch) {
       Object.assign(cardStyle, patch);
@@ -913,7 +920,9 @@ export const LaporanView = {
         `Tilawah: ${r.quran.pages} halaman`,
         `Dzikir: ${r.dhikr.total}×`,
         `Puasa: ${r.fasting ? `${r.fasting.puasa} hari${r.fasting.batal ? ` · ${r.fasting.batal} batal` : ''}` : '0 hari'}`,
-        `Streak: ${r.streak} hari`
+        `Streak puasa: ${(r.fasting && r.fasting.streak) || 0} hari`,
+        ...(fastingTypeSummary.value ? [`Jenis puasa: ${fastingTypeSummary.value}`] : []),
+        `Streak sholat: ${r.streak} hari`
       ];
       if (r.ramadhan) {
         lines.push(`Ramadhan: ${r.ramadhan.tarawihDays} hari tarawih · ${r.ramadhan.tadarusPages} hlm tadarus`);
@@ -1164,6 +1173,7 @@ export const LaporanView = {
       cardEl,
       report,
       reportLoading,
+      fastingTypeRows,
       fastingTypeSummary,
       downloadCard,
       shareCard,

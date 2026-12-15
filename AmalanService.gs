@@ -325,15 +325,17 @@ function fastingEntry_(user, date) {
 }
 
 function fastingSummary_(user, from, to) {
-  var summary = { puasa: 0, batal: 0, total: 0, types: {} };
+  var summary = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0 };
+  var byDate = {};
   readTable_('FastingLog').forEach(function (row) {
     if (String(row.user_id) !== user.id) return;
     var date = String(row.date);
-    if (date < from || date > to) return;
     var status = String(row.status || '');
     if (FASTING_STATUSES.indexOf(status) < 0) return;
     var type = String(row.type || 'sunnah');
     if (!fastingTypeKnown_(type)) type = 'sunnah';
+    byDate[date] = { type: type, status: status };
+    if (date < from || date > to) return;
     summary.total++;
     if (status === 'puasa') {
       summary.puasa++;
@@ -342,6 +344,14 @@ function fastingSummary_(user, from, to) {
       summary.batal++;
     }
   });
+
+  var cursor = todayISO_();
+  if (!byDate[cursor] || byDate[cursor].status !== 'puasa') cursor = addDaysISO_(cursor, -1);
+  while (byDate[cursor] && byDate[cursor].status === 'puasa') {
+    summary.streak++;
+    cursor = addDaysISO_(cursor, -1);
+    if (summary.streak > 3650) break;
+  }
   return summary;
 }
 

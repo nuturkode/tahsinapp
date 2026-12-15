@@ -2,7 +2,7 @@
  * Menggambar kartu laporan 1080×1350 ke <canvas>.
  * Dipisah dari view agar bisa dipakai ulang dan mudah diuji.
  */
-import { CARD_PALETTES } from './core.js';
+import { CARD_PALETTES, fastingTypeLabel } from './core.js';
 
 function roundRect(ctx, x, y, w, h, radius) {
   if (typeof ctx.roundRect === 'function') {
@@ -101,7 +101,7 @@ export function drawReportCard(canvas, report, profile = {}) {
     ctx.fillText('kepatuhan sholat', cx, cy + 68);
     ctx.textAlign = 'left';
 
-    const fasting = report.fasting || { puasa: 0, batal: 0 };
+    const fasting = report.fasting || { puasa: 0, batal: 0, streak: 0, types: {} };
     const stats = [
       ['Sholat tercatat', `${report.prayers.done}/${report.prayers.total}`],
       ['Jamaah', String(report.prayers.jamaah)],
@@ -110,13 +110,14 @@ export function drawReportCard(canvas, report, profile = {}) {
       ['Tilawah', `${report.quran.pages} hlm`],
       ['Dzikir', `${report.dhikr.total}×`],
       ['Puasa', `${fasting.puasa} hari${fasting.batal ? ` · ${fasting.batal} batal` : ''}`],
-      ['Streak', `${report.streak} hari`],
+      ['Streak sholat', `${report.streak} hari`],
+      ['Streak puasa', `${fasting.streak || 0} hari`],
       ['Surat dihafal', String(report.hafalan.total)]
     ];
     const colWidth = (W - pad * 2) / 3;
     stats.forEach((item, i) => {
       const x = pad + (i % 3) * colWidth;
-      const y = 770 + Math.floor(i / 3) * 110;
+      const y = 770 + Math.floor(i / 3) * 92;
       ctx.fillStyle = muted;
       ctx.font = `400 21px ${font}`;
       ctx.fillText(item[0], x, y);
@@ -124,6 +125,32 @@ export function drawReportCard(canvas, report, profile = {}) {
       ctx.font = `600 30px ${font}`;
       ctx.fillText(item[1], x, y + 36);
     });
+
+    const fastingTypes = fasting.types || {};
+    const fastingTypeKeys = Object.keys(fastingTypes)
+      .filter((key) => Number(fastingTypes[key]) > 0)
+      .sort(
+        (a, b) =>
+          Number(fastingTypes[b]) - Number(fastingTypes[a]) ||
+          fastingTypeLabel(a).localeCompare(fastingTypeLabel(b))
+      );
+    if (fastingTypeKeys.length) {
+      let typeLine = `Puasa per jenis: ${fastingTypeKeys
+        .map((key) => `${fastingTypeLabel(key)} ${fastingTypes[key]} hari`)
+        .join(' · ')}`;
+      ctx.fillStyle = muted;
+      ctx.font = `400 20px ${font}`;
+      const maxWidth = W - pad * 2;
+      let truncated = false;
+      if (typeof ctx.measureText === 'function') {
+        while (typeLine.length > 4 && ctx.measureText(`${typeLine}…`).width > maxWidth) {
+          typeLine = typeLine.slice(0, -1);
+          truncated = true;
+        }
+        if (truncated) typeLine += '…';
+      }
+      ctx.fillText(typeLine, pad, 1122);
+    }
 
     const barY = 1180;
     ctx.fillStyle = muted;

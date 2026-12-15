@@ -198,6 +198,7 @@ for (const [route, needles] of routes) {
   checks.push([route, needles.every((n) => view.includes(n.toLowerCase()))]);
   if (route === 'laporan') {
     checks.push(['laporan-puasa', /puasa harian\s*\d+\s*hari/i.test(text())]);
+    checks.push(['laporan-streak-puasa', /streak puasa\s*0 hari/i.test(text())]);
     checks.push(['charts', app.querySelectorAll('svg[data-chart]').length >= 3]);
     checks.push(['monthly-card', app.querySelectorAll('canvas').length > 0]);
     checks.push(['share-buttons', view.includes('unduh png') && view.includes('salin teks') && view.includes('cetak/pdf')]);
@@ -282,6 +283,7 @@ checks.push([
 
 await goRoute('laporan', 900);
 checks.push(['puasa-laporan-batal', /puasa harian\s*0 hari\s*·\s*1 batal/i.test(text())]);
+checks.push(['puasa-laporan-streak-batal', /streak puasa\s*0 hari/i.test(text())]);
 
 await goRoute('beranda', 500);
 const clickedHomePuasa = clickButton('Puasa');
@@ -295,6 +297,12 @@ await goRoute('laporan', 900);
 checks.push([
   'puasa-laporan-pulih',
   /puasa harian\s*1 hari/i.test(text()) && /jenis puasa\s*puasa sunnah lain 1/i.test(text())
+]);
+checks.push([
+  'puasa-laporan-streak-jenis',
+  /streak puasa\s*1 hari/i.test(text()) &&
+    /rincian per jenis puasa/i.test(text()) &&
+    /puasa sunnah lain\s*1\s*hari/i.test(text())
 ]);
 
 /* Hari terlarang: Idul Fitri 18 Mar 2026, Idul Adha 25 Mei 2026, Tasyrik 26–28 Mei 2026. */
@@ -462,6 +470,17 @@ checks.push([
   'puasa-qadha-sholat',
   new RegExp(`puasa\\s*${qadhaStart - 2}\\s*−`, 'i').test(text()) &&
     new RegExp(`${qadhaTotalStart - 2} sisa`, 'i').test(text())
+]);
+
+/* Laporan bulanan: streak puasa 4 hari (12–15 Des) dan rincian per jenis. */
+await goRoute('laporan', 900);
+checks.push([
+  'puasa-laporan-streak-rincian',
+  /puasa harian\s*4 hari/i.test(text()) &&
+    /streak puasa\s*4 hari/i.test(text()) &&
+    /rincian per jenis puasa/i.test(text()) &&
+    /qadha\s*3\s*hari/i.test(text()) &&
+    /puasa sunnah lain\s*1\s*hari/i.test(text())
 ]);
 
 await goRoute('kalender');

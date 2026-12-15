@@ -622,10 +622,11 @@ function monthlyReport(db, profile, year, month) {
 
   const hafalan = hafalanList(db);
 
-  const fasting = { puasa: 0, batal: 0, total: 0, types: {} };
-  Object.keys(db.fastings || {}).forEach((date) => {
+  const fasting = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0 };
+  const fastingByDate = db.fastings || {};
+  Object.keys(fastingByDate).forEach((date) => {
     if (date < from || date > to) return;
-    const row = db.fastings[date];
+    const row = fastingByDate[date];
     if (!row) return;
     const status = String(row.status || '');
     if (!['puasa', 'batal'].includes(status)) return;
@@ -638,6 +639,16 @@ function monthlyReport(db, profile, year, month) {
       fasting.batal++;
     }
   });
+  let fastingCursor = today;
+  const todayFasting = fastingByDate[fastingCursor];
+  if (!todayFasting || String(todayFasting.status || '') !== 'puasa') {
+    fastingCursor = addDaysISO(fastingCursor, -1);
+  }
+  while (fastingByDate[fastingCursor] && String(fastingByDate[fastingCursor].status || '') === 'puasa') {
+    fasting.streak++;
+    fastingCursor = addDaysISO(fastingCursor, -1);
+    if (fasting.streak > 3650) break;
+  }
 
   let ramadhan = null;
   Object.keys(db.ramadhan || {}).forEach((date) => {
