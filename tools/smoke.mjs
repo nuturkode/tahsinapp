@@ -254,6 +254,10 @@ checks.push([
 ]);
 
 await goRoute('beranda', 500);
+const homeFastingButtons = [...app.querySelectorAll('button')]
+  .map((b) => (b.textContent || '').replace(/\s+/g, ' ').trim())
+  .filter((label) => label === 'Puasa' || label === 'Batal');
+checks.push(['puasa-beranda-tombol', homeFastingButtons.includes('Puasa') && homeFastingButtons.includes('Batal')]);
 checks.push(['puasa-beranda-berpuasa', /puasa hari ini\s*berpuasa\s*·\s*puasa sunnah lain/i.test(text())]);
 
 await goRoute('laporan', 900);
@@ -262,13 +266,30 @@ checks.push([
   /puasa harian\s*1 hari/i.test(text()) && /jenis puasa\s*puasa sunnah lain 1/i.test(text())
 ]);
 
-await goRoute('kalender');
-const clickedBatal = clickButton('Batal');
+await goRoute('beranda', 500);
+const clickedHomeBatal = clickButton('Batal');
 await wait(600);
-checks.push(['puasa-catat-batal', clickedBatal && /tersimpan:\s*puasa sunnah lain\s*·\s*batal/i.test(text())]);
+checks.push([
+  'puasa-beranda-batal',
+  clickedHomeBatal && /puasa hari ini\s*batal puasa\s*·\s*puasa sunnah lain/i.test(text())
+]);
 
 await goRoute('laporan', 900);
 checks.push(['puasa-laporan-batal', /puasa harian\s*0 hari\s*·\s*1 batal/i.test(text())]);
+
+await goRoute('beranda', 500);
+const clickedHomePuasa = clickButton('Puasa');
+await wait(600);
+checks.push([
+  'puasa-beranda-puasa',
+  clickedHomePuasa && /puasa hari ini\s*berpuasa\s*·\s*puasa sunnah lain/i.test(text())
+]);
+
+await goRoute('laporan', 900);
+checks.push([
+  'puasa-laporan-pulih',
+  /puasa harian\s*1 hari/i.test(text()) && /jenis puasa\s*puasa sunnah lain 1/i.test(text())
+]);
 
 /* Hari terlarang: Idul Fitri 18 Mar 2026, Idul Adha 25 Mei 2026, Tasyrik 26–28 Mei 2026. */
 async function shiftCalendar(selector, times) {

@@ -24,6 +24,7 @@ import {
   SUNNAH_TYPES,
   FASTING_TYPES,
   fastingTypeLabel,
+  fastingForHijri,
   ramadhanMeta,
   CARD_PALETTES,
   countdownTo,
@@ -71,11 +72,37 @@ export const DashboardView = {
     const quran = computed(() => state.quran || { todayPages: 0, target: 4 });
     const dhikr = computed(() => state.dhikr || { todayCount: 0, target: 33 });
     const fasting = computed(() => state.fasting || null);
+    const fastingSaving = ref('');
     const fastingSubtitle = computed(() => {
       const f = fasting.value;
-      if (!f) return 'Belum dicatat · ketuk untuk mencatat';
+      if (!f) return 'Belum dicatat';
       return `${f.status === 'puasa' ? 'Berpuasa' : 'Batal puasa'} · ${fastingTypeLabel(f.type)}`;
     });
+
+    function suggestedFastingTypeToday() {
+      const date = today.value.date || todayISO();
+      const hijri = today.value.hijri;
+      if (hijri && hijri.month === 9) return 'ramadhan';
+      const rec = hijri ? fastingForHijri(hijri, parseISO(date).getDay()) : null;
+      return rec ? rec.type : 'sunnah';
+    }
+
+    async function saveFastingHome(status) {
+      if (fastingSaving.value) return;
+      const date = today.value.date || todayISO();
+      const type = (fasting.value && fasting.value.type) || suggestedFastingTypeToday();
+      fastingSaving.value = status;
+      try {
+        const out = await api('fasting.save', { date, type, status });
+        const entry = (out && out.entry) || { date, type, status };
+        state.fasting = entry;
+        toast(status === 'puasa' ? 'Puasa tercatat' : 'Puasa ditandai batal');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        fastingSaving.value = '';
+      }
+    }
     const next = computed(() => nextPrayer(today.value.schedule, clock.value));
     const countdown = computed(() => formatCountdown(next.value.secondsLeft));
     const quranPct = computed(() =>
@@ -190,6 +217,8 @@ export const DashboardView = {
       dhikr,
       fasting,
       fastingSubtitle,
+      fastingSaving,
+      saveFastingHome,
       next,
       countdown,
       quranPct,

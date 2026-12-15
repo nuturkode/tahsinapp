@@ -231,23 +231,41 @@ export const tplDashboard = /* html */ `
     </div>
   </div>
 
-  <button
-    type="button"
-    class="card flex w-full items-center gap-3 px-4 py-3 text-left transition hover:border-brand/40"
-    @click="go('kalender')"
-  >
-    <span
-      class="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
-      :class="fasting && fasting.status === 'puasa' ? 'bg-brand text-white' : (fasting && fasting.status === 'batal' ? 'bg-gold-soft text-[#8a6d10] dark:bg-[#2a2411] dark:text-gold' : 'bg-brand-soft text-brand dark:bg-[#103328] dark:text-[#7fdcc4]')"
-    >
-      <span class="material-symbols-rounded">{{ fasting ? (fasting.status === 'puasa' ? 'check_circle' : 'close') : 'wb_twilight' }}</span>
-    </span>
-    <span class="min-w-0 flex-1">
-      <span class="block truncate text-sm font-semibold">Puasa hari ini</span>
-      <span class="block truncate text-[11px] text-muted">{{ fastingSubtitle }}</span>
-    </span>
-    <span class="material-symbols-rounded !text-[18px] text-muted">chevron_right</span>
-  </button>
+  <section class="card px-4 py-3">
+    <button type="button" class="flex w-full min-w-0 items-center gap-3 text-left" @click="go('kalender')">
+      <span
+        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+        :class="fasting && fasting.status === 'puasa' ? 'bg-brand text-white' : (fasting && fasting.status === 'batal' ? 'bg-gold-soft text-[#8a6d10] dark:bg-[#2a2411] dark:text-gold' : 'bg-brand-soft text-brand dark:bg-[#103328] dark:text-[#7fdcc4]')"
+      >
+        <span class="material-symbols-rounded">{{ fasting ? (fasting.status === 'puasa' ? 'check_circle' : 'close') : 'wb_twilight' }}</span>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-sm font-semibold">Puasa hari ini</span>
+        <span class="block truncate text-[11px] text-muted">{{ fastingSubtitle }}</span>
+      </span>
+      <span class="material-symbols-rounded !text-[18px] text-muted">chevron_right</span>
+    </button>
+    <div class="mt-3 grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        class="chip w-full justify-center"
+        :class="{ 'chip-active': fasting && fasting.status === 'puasa' }"
+        :disabled="!!fastingSaving"
+        @click="saveFastingHome('puasa')"
+      >
+        {{ fastingSaving === 'puasa' ? 'Menyimpan…' : 'Puasa' }}
+      </button>
+      <button
+        type="button"
+        class="chip w-full justify-center"
+        :class="{ 'chip-active': fasting && fasting.status === 'batal' }"
+        :disabled="!!fastingSaving"
+        @click="saveFastingHome('batal')"
+      >
+        {{ fastingSaving === 'batal' ? 'Menyimpan…' : 'Batal' }}
+      </button>
+    </div>
+  </section>
 
   <section class="card px-4 py-4">
     <div class="flex items-center justify-between gap-2">
