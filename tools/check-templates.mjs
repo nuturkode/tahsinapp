@@ -33,12 +33,23 @@ for (const file of ICON_FILES) {
 
 const missingIcons = [...usedIcons].filter((icon) => !MATERIAL_ICONS.includes(icon)).sort();
 const unsorted = MATERIAL_ICONS.some((icon, i) => i > 0 && MATERIAL_ICONS[i - 1] > icon);
-if (missingIcons.length || unsorted) {
+
+/* Font ikon ditanam ke CSS saat build, jadi berkasnya harus mengikuti daftar ikon. */
+let lock = null;
+try {
+  lock = JSON.parse(await readFile('tools/icon-subset.lock.json', 'utf8'));
+} catch (err) {
+  lock = null;
+}
+const fontStale = !lock || JSON.stringify(lock.icons) !== JSON.stringify(MATERIAL_ICONS);
+
+if (missingIcons.length || unsorted || fontStale) {
   if (missingIcons.length) console.error(`\n✗ Ikon belum terdaftar di tools/icon-subset.mjs: ${missingIcons.join(', ')}`);
   if (unsorted) console.error('\n✗ Daftar MATERIAL_ICONS harus urut abjad (syarat Google Fonts).');
+  if (fontStale) console.error('\n✗ assets/material-symbols-rounded.woff2 belum sinkron dengan daftar ikon — jalankan `npm run icons:fetch`.');
   process.exit(1);
 }
-console.log(`✓ subset ikon: ${usedIcons.size} ikon terpakai, ${MATERIAL_ICONS.length} terdaftar`);
+console.log(`✓ subset ikon: ${usedIcons.size} ikon terpakai, ${MATERIAL_ICONS.length} terdaftar, font ${(lock.bytes / 1024).toFixed(1)} KB`);
 const names = [...source.matchAll(/export const (\w+)\s*=\s*\/\* html \*\//g)].map((m) => m[1]);
 
 if (!names.length) {

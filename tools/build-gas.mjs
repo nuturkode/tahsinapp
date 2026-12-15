@@ -10,14 +10,24 @@
  * Jalankan `npm run release` (build web + build GAS) sebelum `clasp push`.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { MATERIAL_ICONS } from './icon-subset.mjs';
 
 const read = (p) => readFileSync(p, 'utf8');
 const css = read('dist/styles.css');
 const js = read('dist/app.js');
 
-// Subset ikon: font penuh ±3 MB, subset ini ±33 KB.
-const ICON_SUBSET = MATERIAL_ICONS.join(',');
+/*
+ * Font ikon subset (32 KB) ditanam langsung sebagai data URI. Dengan begitu
+ * tidak ada permintaan font ikon ke CDN sama sekali: ikon sudah tersedia saat
+ * paint pertama, tidak pernah tampil sebagai nama ikon, dan tidak bergantung
+ * pada jangkauan fonts.gstatic.com. Segarkan dengan `npm run icons:fetch`.
+ */
+let iconFont;
+try {
+  iconFont = readFileSync('assets/material-symbols-rounded.woff2').toString('base64');
+} catch (err) {
+  throw new Error('assets/material-symbols-rounded.woff2 tidak ada. Jalankan `npm run icons:fetch` dulu.');
+}
+const iconFace = `@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:300 600;font-display:block;src:url(data:font/woff2;base64,${iconFont}) format('woff2')}`;
 
 if (/<\?/.test(css) || /<\?/.test(js)) {
   throw new Error('Kode mengandung "<?" yang akan dieksekusi sebagai scriptlet Apps Script. Hentikan build.');
@@ -27,7 +37,7 @@ mkdirSync('ui', { recursive: true });
 
 writeFileSync(
   'ui/Styles.html',
-  `<!-- generate otomatis oleh tools/build-gas.mjs — jangan diedit -->\n<style>\n${css}\n</style>\n`
+  `<!-- generate otomatis oleh tools/build-gas.mjs — jangan diedit -->\n<style>\n${iconFace}\n${css}\n</style>\n`
 );
 
 writeFileSync(
@@ -46,7 +56,8 @@ writeFileSync(
   <meta name="theme-color" content="#0B3B33" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=${ICON_SUBSET}&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Material Symbols Rounded sudah ditanam di ui/Styles.html (tanpa CDN). -->
   <?!= include('ui/Styles') ?>
 </head>
 <body>

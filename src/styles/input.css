@@ -30,16 +30,23 @@
   .dark body {
     @apply bg-[#071c17] text-[#e9f1ed];
   }
+  /* Font ikon ditanam di ui/Styles.html (tanpa CSS Google Fonts), jadi sifat
+   * dasar ligaturnya didefinisikan di sini. */
   .material-symbols-rounded {
+    font-family: "Material Symbols Rounded";
+    font-weight: normal;
+    font-style: normal;
+    font-feature-settings: "liga";
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
     font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24;
     font-size: 24px;
     line-height: 1;
-    opacity: 0;
-    transition: opacity 0.2s ease;
     user-select: none;
-  }
-  .fonts-ready .material-symbols-rounded {
-    opacity: 1;
   }
   .filled .material-symbols-rounded {
     font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24;

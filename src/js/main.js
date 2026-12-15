@@ -73,7 +73,4 @@ function mount() {
     applyTheme('light');
   }
 
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => document.documentElement.classList.add('fonts-ready'));
-  }
 })();
