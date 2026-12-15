@@ -23,6 +23,9 @@
   html {
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    /* Ruang scrollbar selalu disediakan: saat konten memanjang dan scrollbar
+     * muncul, lebar kolom tidak berubah dan halaman tidak bergeser ke kiri. */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;

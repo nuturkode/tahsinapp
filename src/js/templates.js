@@ -47,7 +47,10 @@ export const tplRoot = /* html */ `
         <pengaturan-view v-else></pengaturan-view>
       </template>
 
-      <footer class="mt-8 pb-2 text-center text-[11px] leading-relaxed text-muted">
+      <!-- Footer baru dirender setelah data siap: kalau tampil saat skeleton, ia
+           terlihat lalu terdorong ke bawah ketika konten dasbor yang lebih tinggi
+           muncul (penyebab layout shift / CLS di layar lebar). -->
+      <footer v-if="state.ready" class="mt-8 pb-2 text-center text-[11px] leading-relaxed text-muted">
         Jadwal bersifat perkiraan — sesuaikan koreksi menit dengan masjid setempat.<br />
         Sumber: Bimas Islam Kemenag (myQuran) · Aladhan · EQuran.id
         <span class="block">IbadahKu v0.1 <span v-if="state.demo">· mode demo</span></span>
@@ -66,13 +69,16 @@ export const tplTopBar = /* html */ `
       <p class="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-brand">{{ hijri || 'Kalender hijriah' }}</p>
       <h1 class="truncate text-lg font-bold leading-tight">{{ title }}</h1>
     </div>
-    <button class="btn-ghost !min-h-10 !px-2.5" type="button" aria-label="Buka kalender hijriah" @click="go('kalender')">
+    <!-- Tombol ikon berlebar tetap (40 px): sebelum font ikon aktif, nama ligatur
+         seperti "calendar_month" jauh lebih lebar; lebar tetap mencegah tombol
+         menyusut dan menggeser tetangganya (CLS kecil di top bar). -->
+    <button class="btn-ghost !min-h-10 !w-10 !px-0" type="button" aria-label="Buka kalender hijriah" @click="go('kalender')">
       <span class="material-symbols-rounded !text-[20px]">calendar_month</span>
     </button>
-    <button class="btn-ghost !min-h-10 !px-2.5" type="button" :aria-label="dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'" @click="toggle">
+    <button class="btn-ghost !min-h-10 !w-10 !px-0" type="button" :aria-label="dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'" @click="toggle">
       <span class="material-symbols-rounded !text-[20px]">{{ dark ? 'light_mode' : 'dark_mode' }}</span>
     </button>
-    <button class="btn-ghost !min-h-10 !px-2.5" type="button" aria-label="Buka pengaturan" @click="go('pengaturan')">
+    <button class="btn-ghost !min-h-10 !w-10 !px-0" type="button" aria-label="Buka pengaturan" @click="go('pengaturan')">
       <span class="material-symbols-rounded !text-[20px]">settings</span>
     </button>
   </div>
