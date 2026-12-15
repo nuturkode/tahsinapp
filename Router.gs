@@ -331,6 +331,13 @@ var ROUTES = {
     return monthlyReport_(user, profile, year, month);
   },
 
+  'report.fastingTrend': function (payload, user) {
+    var year = clamp_(payload.year, 2000, 2100, Number(todayISO_().slice(0, 4)));
+    var month = clamp_(payload.month, 1, 12, Number(todayISO_().slice(5, 7)));
+    var months = Number(payload.months) === 12 ? 12 : 6;
+    return fastingTrend_(user, year, month, months);
+  },
+
   'ramadhan.day': function (payload, user) {
     var profile = getProfile_(user);
     return ramadhanPayload_(user, profile, String(payload.date || todayISO_()));

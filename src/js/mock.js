@@ -591,6 +591,55 @@ function hafalanList(db) {
   return { items, dueCount: items.filter((i) => i.due).length, total: items.length };
 }
 
+function fastingTrend(db, year, month, months) {
+  const count = Number(months) === 12 ? 12 : 6;
+  const today = todayISO();
+  const byDate = {};
+  Object.keys(db.fastings || {}).forEach((date) => {
+    const row = db.fastings[date];
+    if (!row) return;
+    const status = String(row.status || '');
+    if (!['puasa', 'batal'].includes(status)) return;
+    byDate[date] = status;
+  });
+  const list = [];
+  let y = year;
+  let m = month;
+  for (let i = 0; i < count; i++) {
+    list.unshift({ year: y, month: m });
+    m--;
+    if (m < 1) {
+      m = 12;
+      y--;
+    }
+  }
+  const items = list.map((item) => {
+    const from = `${item.year}-${pad2(item.month)}-01`;
+    const lastDay = new Date(item.year, item.month, 0).getDate();
+    const last = `${item.year}-${pad2(item.month)}-${pad2(lastDay)}`;
+    const to = last > today ? today : last;
+    let puasa = 0;
+    let batal = 0;
+    let streak = 0;
+    let run = 0;
+    if (from <= to) {
+      for (let day = from; day <= to; day = addDaysISO(day, 1)) {
+        const status = byDate[day] || '';
+        if (status === 'puasa') {
+          puasa++;
+          run++;
+          if (run > streak) streak = run;
+        } else {
+          if (status === 'batal') batal++;
+          run = 0;
+        }
+      }
+    }
+    return { year: item.year, month: item.month, puasa, batal, streak };
+  });
+  return { months: count, endYear: year, endMonth: month, items };
+}
+
 function monthlyReport(db, profile, year, month) {
   const from = `${year}-${pad2(month)}-01`;
   const lastDay = new Date(year, month, 0).getDate();
@@ -1203,6 +1252,12 @@ export async function mockApi(action, payload = {}) {
       const year = Number(payload.year) || new Date().getFullYear();
       const month = Number(payload.month) || new Date().getMonth() + 1;
       return monthlyReport(db, profile, year, month);
+    }
+
+    case 'report.fastingTrend': {
+      const year = Number(payload.year) || new Date().getFullYear();
+      const month = Number(payload.month) || new Date().getMonth() + 1;
+      return fastingTrend(db, year, month, payload.months);
     }
 
     case 'ramadhan.day':

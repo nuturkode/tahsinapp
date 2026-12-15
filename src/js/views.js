@@ -930,6 +930,29 @@ export const LaporanView = {
 
     let charts = [];
     let picker = null;
+    const trendMonths = ref(6);
+    const trendEl = ref(null);
+    const fastingTrend = ref(null);
+    const trendLoading = ref(false);
+    let trendChart = null;
+    let trendRequest = 0;
+
+    function monthShortLabel(year, month) {
+      const raw = new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(new Date(year, month - 1, 1));
+      return raw.charAt(0).toUpperCase() + raw.slice(1);
+    }
+
+    const trendRangeLabel = computed(() => {
+      const items = (fastingTrend.value && fastingTrend.value.items) || [];
+      if (!items.length) return 'Memuat tren…';
+      const first = items[0];
+      const last = items[items.length - 1];
+      const firstLabel = monthShortLabel(first.year, first.month);
+      const lastLabel = monthShortLabel(last.year, last.month);
+      return first.year === last.year
+        ? `${firstLabel} – ${lastLabel} ${last.year}`
+        : `${firstLabel} ${first.year} – ${lastLabel} ${last.year}`;
+    });
 
     const rangeLabel = computed(() =>
       stats.value && stats.value.from ? `${fmtDate(stats.value.from)} — ${fmtDate(stats.value.to)}` : 'Memuat laporan…'
@@ -959,11 +982,84 @@ export const LaporanView = {
         report.value = await api('report.month', { year: cursor.year, month: cursor.month });
         await nextTick();
         drawCard();
+        await loadFastingTrend();
       } catch (err) {
         alertError(err);
       } finally {
         reportLoading.value = false;
       }
+    }
+
+    function destroyTrendChart() {
+      if (!trendChart) return;
+      try {
+        trendChart.destroy();
+      } catch (err) {
+        /* abaikan */
+      }
+      trendChart = null;
+    }
+
+    async function drawTrend() {
+      destroyTrendChart();
+      if (!trendEl.value || !fastingTrend.value) return;
+      const items = fastingTrend.value.items || [];
+      const dark = document.documentElement.classList.contains('dark');
+      const base = chartBase(dark);
+      trendChart = await renderChart(trendEl.value, {
+        ...base,
+        chart: { ...base.chart, type: 'bar', height: 270 },
+        series: [
+          { name: 'Puasa', type: 'column', data: items.map((i) => Number(i.puasa) || 0) },
+          { name: 'Batal', type: 'column', data: items.map((i) => Number(i.batal) || 0) },
+          { name: 'Streak', type: 'line', data: items.map((i) => Number(i.streak) || 0) }
+        ],
+        xaxis: {
+          categories: items.map((i) => monthShortLabel(i.year, i.month)),
+          labels: { rotate: -45, style: { fontSize: '9px' } }
+        },
+        yaxis: { min: 0, forceNiceScale: true, labels: { formatter: (v) => Math.round(v) } },
+        plotOptions: { bar: { columnWidth: '52%', borderRadius: 4, borderRadiusApplication: 'end' } },
+        stroke: { width: [0, 0, 3], curve: 'smooth' },
+        markers: { size: 4 },
+        dataLabels: { enabled: false },
+        colors: ['#0E7C66', '#C9A227', '#2A9D8F'],
+        legend: { position: 'bottom', fontSize: '11px', markers: { size: 5 } },
+        tooltip: {
+          ...base.tooltip,
+          shared: true,
+          intersect: false,
+          y: { formatter: (v) => `${Math.round(Number(v) || 0)} hari` }
+        },
+        noData: { text: 'Belum ada catatan puasa' }
+      });
+    }
+
+    async function loadFastingTrend() {
+      const requestId = ++trendRequest;
+      trendLoading.value = true;
+      try {
+        const out = await api('report.fastingTrend', {
+          year: cursor.year,
+          month: cursor.month,
+          months: trendMonths.value
+        });
+        if (requestId !== trendRequest) return;
+        fastingTrend.value = out;
+        await nextTick();
+        await drawTrend();
+      } catch (err) {
+        if (requestId === trendRequest) alertError(err);
+      } finally {
+        if (requestId === trendRequest) trendLoading.value = false;
+      }
+    }
+
+    function setTrendMonths(n) {
+      const next = Number(n) === 12 ? 12 : 6;
+      if (trendMonths.value === next) return;
+      trendMonths.value = next;
+      loadFastingTrend();
     }
 
     const fastingTypeRows = computed(() => {
@@ -1240,6 +1336,7 @@ export const LaporanView = {
     onUnmounted(() => {
       window.removeEventListener('resize', draw);
       destroyCharts();
+      destroyTrendChart();
       picker && picker.destroy();
       monthPicker && monthPicker.destroy();
     });
@@ -1274,6 +1371,12 @@ export const LaporanView = {
       reportLoading,
       fastingTypeRows,
       fastingTypeSummary,
+      trendMonths,
+      trendEl,
+      fastingTrend,
+      trendLoading,
+      trendRangeLabel,
+      setTrendMonths,
       downloadCard,
       shareCard,
       copyReport,

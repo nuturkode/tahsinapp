@@ -98,6 +98,7 @@ win.ApexCharts = class {
   }
   render() {
     this.el.innerHTML = '<svg data-chart="' + this.options.chart.type + '"></svg>';
+    this.el.__chartOptions = this.options;
     return Promise.resolve();
   }
   destroy() {
@@ -587,6 +588,47 @@ checks.push([
   /progres qadha ramadhan/i.test(text()) &&
     /4\/7 hari\s*\(57%\)/i.test(text()) &&
     /qadha ramadhan\s*4\/7 hari\s*·\s*sisa 3 hari/i.test(text())
+]);
+
+/* Tren puasa 6–12 bulan: puasa, batal, dan streak per bulan (Des: 12–15 puasa = 4 hari, streak 4). */
+const trendEl = app.querySelector('#fasting-trend-chart');
+const trendOpts = trendEl && trendEl.__chartOptions;
+const trendSeries = (trendOpts && trendOpts.series) || [];
+const trendPuasa = (trendSeries.find((s) => s.name === 'Puasa') || {}).data || [];
+const trendBatal = (trendSeries.find((s) => s.name === 'Batal') || {}).data || [];
+const trendStreak = (trendSeries.find((s) => s.name === 'Streak') || {}).data || [];
+const trendCats = (trendOpts && trendOpts.xaxis && trendOpts.xaxis.categories) || [];
+checks.push([
+  'tren-puasa-6-bulan',
+  Boolean(trendEl && trendEl.querySelector('svg[data-chart]')) &&
+    trendSeries.length === 3 &&
+    trendCats.length === 6 &&
+    trendCats[0] === 'Jul' &&
+    trendCats[5] === 'Des' &&
+    Number(trendPuasa[5]) === 4 &&
+    Number(trendBatal[5]) === 0 &&
+    Number(trendStreak[5]) === 4 &&
+    /tren puasa bulanan/i.test(text()) &&
+    /jul\s*[–-]\s*des 2026/i.test(text())
+]);
+const trendBtn12 = findButton('12 bulan');
+if (trendBtn12) trendBtn12.click();
+await wait(800);
+const trendEl12 = app.querySelector('#fasting-trend-chart');
+const trendOpts12 = trendEl12 && trendEl12.__chartOptions;
+const series12 = (trendOpts12 && trendOpts12.series) || [];
+const cats12 = (trendOpts12 && trendOpts12.xaxis && trendOpts12.xaxis.categories) || [];
+const puasa12 = (series12.find((s) => s.name === 'Puasa') || {}).data || [];
+const streak12 = (series12.find((s) => s.name === 'Streak') || {}).data || [];
+checks.push([
+  'tren-puasa-12-bulan',
+  Boolean(trendBtn12) &&
+    cats12.length === 12 &&
+    cats12[0] === 'Jan' &&
+    cats12[11] === 'Des' &&
+    Number(puasa12[11]) === 4 &&
+    Number(streak12[11]) === 4 &&
+    /jan\s*[–-]\s*des 2026/i.test(text())
 ]);
 
 await goRoute('kalender');

@@ -26,6 +26,57 @@ var PRAYER_LABELS = {
   isya: 'Isya'
 };
 
+function fastingTrend_(user, year, month, months) {
+  var count = Number(months) === 12 ? 12 : 6;
+  var today = todayISO_();
+  var byDate = {};
+  readTable_('FastingLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var status = String(row.status || '');
+    if (FASTING_STATUSES.indexOf(status) < 0) return;
+    byDate[String(row.date)] = status;
+  });
+
+  var list = [];
+  var y = year;
+  var m = month;
+  for (var i = 0; i < count; i++) {
+    list.unshift({ year: y, month: m });
+    m--;
+    if (m < 1) {
+      m = 12;
+      y--;
+    }
+  }
+
+  var items = list.map(function (item) {
+    var from = item.year + '-' + pad2_(item.month) + '-01';
+    var lastDay = new Date(item.year, item.month, 0).getDate();
+    var last = item.year + '-' + pad2_(item.month) + '-' + pad2_(lastDay);
+    var to = last > today ? today : last;
+    var puasa = 0;
+    var batal = 0;
+    var streak = 0;
+    var run = 0;
+    if (from <= to) {
+      for (var day = from; day <= to; day = addDaysISO_(day, 1)) {
+        var status = byDate[day] || '';
+        if (status === 'puasa') {
+          puasa++;
+          run++;
+          if (run > streak) streak = run;
+        } else {
+          if (status === 'batal') batal++;
+          run = 0;
+        }
+      }
+    }
+    return { year: item.year, month: item.month, puasa: puasa, batal: batal, streak: streak };
+  });
+
+  return { months: count, endYear: year, endMonth: month, items: items };
+}
+
 function monthlyReport_(user, profile, year, month) {
   var from = year + '-' + pad2_(month) + '-01';
   var lastDay = new Date(year, month, 0).getDate();

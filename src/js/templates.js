@@ -1044,6 +1044,33 @@ export const tplLaporan = /* html */ `
   </section>
 
   <section class="card px-4 py-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold">Tren puasa bulanan</h2>
+        <p class="text-[11px] text-muted">{{ trendRangeLabel }} · puasa, batal, dan streak per bulan</p>
+      </div>
+      <div class="flex gap-1.5">
+        <button
+          type="button"
+          class="chip !min-h-7 !px-3 !text-[11px]"
+          :class="{ 'chip-active': trendMonths === 6 }"
+          @click="setTrendMonths(6)"
+        >6 bulan</button>
+        <button
+          type="button"
+          class="chip !min-h-7 !px-3 !text-[11px]"
+          :class="{ 'chip-active': trendMonths === 12 }"
+          @click="setTrendMonths(12)"
+        >12 bulan</button>
+      </div>
+    </div>
+    <div class="mt-3" :class="{ 'opacity-60': trendLoading }">
+      <div id="fasting-trend-chart" ref="trendEl" class="min-h-[270px]"></div>
+    </div>
+    <p class="mt-2 text-[10px] text-muted">Streak = hari puasa berurutan terpanjang di bulan itu. Bulan terpilih menjadi bulan terakhir grafik.</p>
+  </section>
+
+  <section class="card px-4 py-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 class="text-sm font-bold">Laporan amal</h2>
