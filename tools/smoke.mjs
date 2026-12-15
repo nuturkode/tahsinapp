@@ -82,10 +82,11 @@ setGlobal('requestAnimationFrame', (cb) => setTimeout(() => cb(Date.now()), 0));
 
 /* stub library eksternal yang hanya butuh DOM asli */
 const swalCalls = [];
+let swalConfirm = false;
 win.Swal = {
   fire: async (opts) => {
     swalCalls.push(opts || {});
-    return { isConfirmed: false };
+    return { isConfirmed: swalConfirm };
   }
 };
 win.flatpickr = () => ({ destroy() {}, setDate() {} });
@@ -337,6 +338,131 @@ async function disabledOnProhibited(dateISO, day, reason) {
   const stored = Boolean(db.fastings && Object.prototype.hasOwnProperty.call(db.fastings, dateISO));
   return Boolean(selected && noteShown && puasaDisabled && batalEnabled && noDialog && !stored);
 }
+
+/* Puasa qadha: tawarkan pengurangan otomatis sisa qadha puasa. */
+const offerCalls = () =>
+  swalCalls.filter((call) => /kurangi sisa qadha puasa/i.test(String((call && call.title) || '')));
+const demoDb = () => JSON.parse(win.localStorage.getItem('ibadahku:demo:v1') || '{}');
+const qadhaPuasa = () => {
+  const db = demoDb();
+  return Number(db.qadha && db.qadha.puasa) || 0;
+};
+const qadhaTotal = () =>
+  Object.values(demoDb().qadha || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+async function setFastingType(value) {
+  const sel = app.querySelector('#fasting-type');
+  const opt = sel && [...sel.options].find((o) => o.value === value);
+  if (!sel || !opt) return false;
+  sel.value = opt.value;
+  sel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  await wait(60);
+  return true;
+}
+
+await goRoute('kalender');
+const qadhaStart = qadhaPuasa();
+const qadhaTotalStart = qadhaTotal();
+
+/* Kalender: puasa qadha 14 Des dikonfirmasi → sisa qadha puasa berkurang 1. */
+clickCalendarDay(14);
+await wait(80);
+const pickedQadha = await setFastingType('qadha');
+const offersBefore = offerCalls().length;
+swalConfirm = true;
+const clickedQadha = clickButton('Puasa');
+await wait(900);
+swalConfirm = false;
+checks.push([
+  'puasa-qadha-tawaran',
+  Boolean(pickedQadha && clickedQadha && offerCalls().length === offersBefore + 1) &&
+    /tersimpan:\s*qadha\s*·\s*berpuasa/i.test(text())
+]);
+checks.push([
+  'puasa-qadha-kurangi-otomatis',
+  qadhaStart > 0 && qadhaPuasa() === qadhaStart - 1
+]);
+
+/* Simpan ulang entri qadha yang sama tidak menawarkan pengurangan lagi. */
+clickButton('Puasa');
+await wait(500);
+checks.push([
+  'puasa-qadha-tidak-ganda',
+  offerCalls().length === offersBefore + 1 && qadhaPuasa() === qadhaStart - 1
+]);
+
+/* Kalender: puasa qadha 13 Des → tawaran ditolak → sisa tetap. */
+clickCalendarDay(13);
+await wait(80);
+const pickedQadhaDecline = await setFastingType('qadha');
+const offersBeforeDecline = offerCalls().length;
+swalConfirm = false;
+clickButton('Puasa');
+await wait(700);
+checks.push([
+  'puasa-qadha-tolak',
+  pickedQadhaDecline &&
+    offerCalls().length === offersBeforeDecline + 1 &&
+    qadhaPuasa() === qadhaStart - 1
+]);
+
+/* Kalender: puasa sunnah 12 Des tidak menawarkan pengurangan. */
+clickCalendarDay(12);
+await wait(80);
+const pickedSunnah = await setFastingType('sunnah');
+const offersBeforeSunnah = offerCalls().length;
+clickButton('Puasa');
+await wait(700);
+checks.push([
+  'puasa-sunnah-tanpa-tawaran',
+  pickedSunnah &&
+    offerCalls().length === offersBeforeSunnah &&
+    qadhaPuasa() === qadhaStart - 1 &&
+    /tersimpan:\s*puasa sunnah lain\s*·\s*berpuasa/i.test(text())
+]);
+
+/* Beranda: tandai qadha hari ini batal di Kalender, lalu Puasa di Beranda → tawaran muncul. */
+clickCalendarDay(15);
+await wait(80);
+await setFastingType('qadha');
+const offersBeforeBatal = offerCalls().length;
+const clickedQadhaBatal = clickButton('Batal');
+await wait(500);
+await goRoute('beranda', 500);
+const offersBeforeHome = offerCalls().length;
+swalConfirm = true;
+const clickedHomeQadha = clickButton('Puasa');
+await wait(900);
+swalConfirm = false;
+checks.push([
+  'puasa-qadha-beranda',
+  Boolean(clickedQadhaBatal && clickedHomeQadha && offersBeforeHome === offersBeforeBatal) &&
+    offerCalls().length === offersBeforeHome + 1 &&
+    qadhaPuasa() === qadhaStart - 2 &&
+    /puasa hari ini\s*berpuasa\s*·\s*qadha/i.test(text())
+]);
+
+/* Hari yang sudah dikurangi otomatis tidak ditawari lagi saat Batal → Puasa. */
+await goRoute('kalender');
+clickCalendarDay(15);
+await wait(80);
+const offersBeforeToggle = offerCalls().length;
+clickButton('Batal');
+await wait(500);
+clickButton('Puasa');
+await wait(700);
+checks.push([
+  'puasa-qadha-tidak-ditawari-ulang',
+  offerCalls().length === offersBeforeToggle && qadhaPuasa() === qadhaStart - 2
+]);
+
+/* Halaman Sholat menampilkan sisa qadha puasa yang sudah dikurangi. */
+await goRoute('sholat', 650);
+checks.push([
+  'puasa-qadha-sholat',
+  new RegExp(`puasa\\s*${qadhaStart - 2}\\s*−`, 'i').test(text()) &&
+    new RegExp(`${qadhaTotalStart - 2} sisa`, 'i').test(text())
+]);
 
 await goRoute('kalender');
 await shiftCalendar('button[aria-label="Bulan sebelumnya"]', 9);

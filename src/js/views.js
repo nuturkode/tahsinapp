@@ -54,6 +54,60 @@ import {
 } from './templates.js';
 import { drawReportCard } from './card.js';
 
+/* --------------------------------------------------- tawaran qadha puasa */
+const QADHA_REDUCED_KEY = 'ibadahku.qadha-reduced.v1';
+
+function qadhaReducedMap() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(QADHA_REDUCED_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function markQadhaReduced(date) {
+  try {
+    const map = qadhaReducedMap();
+    map[date] = true;
+    window.localStorage.setItem(QADHA_REDUCED_KEY, JSON.stringify(map));
+  } catch (err) {
+    /* localStorage penuh/diblokir: tawaran tetap berfungsi */
+  }
+}
+
+/** Tawarkan pengurangan 1 pada sisa qadha puasa setelah puasa qadha tercatat. */
+async function offerQadhaPuasaReduction(date) {
+  const row = (state.qadha || []).find((item) => item.kind === 'puasa');
+  const remaining = row ? Number(row.remaining) || 0 : 0;
+  if (!date || remaining <= 0 || qadhaReducedMap()[date]) return false;
+  const Swal = await ensureSwal();
+  if (!Swal) return false;
+  const res = await Swal.fire({
+    title: 'Kurangi sisa qadha puasa?',
+    text: `Puasa qadha ${fmtDateShort(date)} tercatat. Sisa qadha puasa ${remaining}. Kurangi otomatis 1 agar tidak dihitung dua kali?`,
+    showCancelButton: true,
+    confirmButtonText: 'Kurangi 1',
+    cancelButtonText: 'Tidak',
+    confirmButtonColor: '#0E7C66',
+    cancelButtonColor: '#94a3b8',
+    customClass: { popup: 'rounded-2xl' }
+  });
+  if (!res.isConfirmed) return false;
+  try {
+    const out = await api('qadha.adjust', { kind: 'puasa', delta: -1 });
+    if (out && out.qadha) state.qadha = out.qadha;
+    markQadhaReduced(date);
+    const updated = (state.qadha || []).find((item) => item.kind === 'puasa');
+    const left = updated ? Number(updated.remaining) || 0 : Math.max(0, remaining - 1);
+    toast(`Sisa qadha puasa menjadi ${left}`);
+    return true;
+  } catch (err) {
+    alertError(err);
+    return false;
+  }
+}
+
 /* ------------------------------------------------------------------ beranda */
 export const DashboardView = {
   render: tplDashboard,
@@ -93,18 +147,25 @@ export const DashboardView = {
       if (fastingSaving.value) return;
       if (status === 'puasa' && fastingProhibited.value) return;
       const date = today.value.date || todayISO();
-      const type = (fasting.value && fasting.value.type) || suggestedFastingTypeToday();
+      const previous = fasting.value;
+      const type = (previous && previous.type) || suggestedFastingTypeToday();
       fastingSaving.value = status;
+      let offer = false;
       try {
         const out = await api('fasting.save', { date, type, status });
         const entry = (out && out.entry) || { date, type, status };
         state.fasting = entry;
+        offer =
+          status === 'puasa' &&
+          entry.type === 'qadha' &&
+          !(previous && previous.type === 'qadha' && previous.status === 'puasa');
         toast(status === 'puasa' ? 'Puasa tercatat' : 'Puasa ditandai batal');
       } catch (err) {
         alertError(err);
       } finally {
         fastingSaving.value = '';
       }
+      if (offer) await offerQadhaPuasaReduction(date);
     }
     const next = computed(() => nextPrayer(today.value.schedule, clock.value));
     const countdown = computed(() => formatCountdown(next.value.secondsLeft));
@@ -1203,18 +1264,26 @@ export const KalenderView = {
     async function saveFasting(status) {
       if (!selected.value || isFutureSelected.value || fastingSaving.value) return;
       if (status === 'puasa' && fastingProhibited.value) return;
+      const date = selected.value.date;
+      const previous = selectedFasting.value;
       fastingSaving.value = true;
+      let offer = false;
       try {
-        const out = await api('fasting.save', { date: selected.value.date, type: fastingForm.type, status });
-        const entry = (out && out.entry) || { date: selected.value.date, type: fastingForm.type, status };
+        const out = await api('fasting.save', { date, type: fastingForm.type, status });
+        const entry = (out && out.entry) || { date, type: fastingForm.type, status };
         data.value = { ...data.value, fastings: { ...(data.value.fastings || {}), [entry.date]: entry } };
         if (entry.date === today) state.fasting = entry;
+        offer =
+          status === 'puasa' &&
+          entry.type === 'qadha' &&
+          !(previous && previous.type === 'qadha' && previous.status === 'puasa');
         toast(status === 'puasa' ? 'Puasa tercatat' : 'Puasa ditandai batal');
       } catch (err) {
         alertError(err);
       } finally {
         fastingSaving.value = false;
       }
+      if (offer) await offerQadhaPuasaReduction(date);
     }
 
     async function shiftMonth(delta) {
@@ -1775,6 +1844,11 @@ export const PengaturanView = {
       if (!ok) return;
       try {
         await api('reset.demo');
+        try {
+          window.localStorage.removeItem(QADHA_REDUCED_KEY);
+        } catch (err) {
+          /* abaikan */
+        }
         window.location.reload();
       } catch (err) {
         alertError(err);
