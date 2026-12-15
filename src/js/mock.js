@@ -84,7 +84,8 @@ function defaultProfile() {
     targetTilawah: 4,
     targetDzikir: 33,
     theme: 'light',
-    notifChannel: 'calendar'
+    notifChannel: 'calendar',
+    lastRead: null
   };
 }
 
@@ -418,6 +419,7 @@ function load() {
   raw.sunnah = raw.sunnah || {};
   raw.qadha = raw.qadha || seedQadha();
   raw.hafalan = raw.hafalan || [];
+  raw.profile.lastRead = raw.profile.lastRead || null;
   return raw;
 }
 
@@ -760,6 +762,29 @@ function exportCSV(db, year, month) {
 /* ------------------------------------------------------------------- API */
 const wait = (ms = 160) => new Promise((r) => setTimeout(r, ms));
 
+function pickAudio(map) {
+  if (!map || typeof map !== 'object') return '';
+  return String(map['05'] || map[Object.keys(map)[0]] || '');
+}
+
+async function fetchSurah(nomor) {
+  const res = await window.fetch('https://equran.id/api/v2/surat/' + nomor);
+  const d = (await res.json()).data;
+  if (!d) throw new Error('kosong');
+  return {
+    nomor: Number(d.nomor) || nomor,
+    nama: String(d.namaLatin || ''),
+    arti: String(d.arti || ''),
+    jumlahAyat: Number(d.jumlahAyat) || 0,
+    ayat: (d.ayat || []).map((a, i) => ({
+      nomor: Number(a.nomorAyat) || i + 1,
+      arab: String(a.teksArab || ''),
+      arti: String(a.teksIndonesia || ''),
+      audio: pickAudio(a.audio)
+    }))
+  };
+}
+
 export async function mockApi(action, payload = {}) {
   await wait();
   const db = load();
@@ -825,6 +850,21 @@ export async function mockApi(action, payload = {}) {
       return { logs: (db.quran || []).slice(-12).reverse() };
     case 'quran.surahs':
       return { surahs: SURAHS };
+    case 'quran.surah': {
+      const nomor = Math.max(1, Math.min(114, Math.floor(Number(payload.nomor) || 1)));
+      try {
+        return { surah: await fetchSurah(nomor) };
+      } catch (err) {
+        throw { code: 'QURAN_UNAVAILABLE', message: 'Data surat belum bisa dimuat. Coba lagi sebentar.' };
+      }
+    }
+    case 'quran.read': {
+      const surah = Math.max(1, Math.min(114, Math.floor(Number(payload.surah) || 1)));
+      const ayah = Math.max(1, Math.min(300, Math.floor(Number(payload.ayah) || 1)));
+      db.profile.lastRead = { surah, ayah, updatedAt: new Date().toISOString() };
+      save(db);
+      return { lastRead: db.profile.lastRead };
+    }
     case 'dhikr.log': {
       const count = Math.max(0, Math.min(9999, Number(payload.count) || 0));
       db.dhikr[payload.date || today] = count;

@@ -104,6 +104,35 @@ process.on('unhandledRejection', (e) => errors.push('unhandledRejection: ' + ((e
 
 doc.body.innerHTML = '<div id="boot"></div><div id="app"></div>';
 
+/* Data surat tiruan untuk mode demo (pembaca memanggil EQuran.id lewat fetch). */
+win.fetch = async (url) => {
+  const m = String(url).match(/surat\/(\d+)/);
+  const nomor = m ? Number(m[1]) : 1;
+  return {
+    ok: true,
+    json: async () => ({
+      code: 200,
+      data: {
+        nomor,
+        nama: 'الفاتحة',
+        namaLatin: 'Al-Fatihah',
+        jumlahAyat: 7,
+        tempatTurun: 'Mekah',
+        arti: 'Pembukaan',
+        audioFull: { '05': 'https://cdn.equran.id/audio-full/demo/001.mp3' },
+        ayat: [
+          {
+            nomorAyat: 1,
+            teksArab: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
+            teksIndonesia: 'Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang.',
+            audio: { '05': 'https://cdn.equran.id/audio-partial/demo/001001.mp3' }
+          }
+        ]
+      }
+    })
+  };
+};
+
 /* dist/app.js sudah memuat Vue dan template terkompilasi sendiri (tanpa window.Vue). */
 new Function(readFileSync('dist/app.js', 'utf8'))();
 
@@ -148,6 +177,18 @@ for (const [route, needles] of routes) {
   }
   if (route === 'target') {
     checks.push(['target-checklist', app.querySelectorAll('button[aria-pressed]').length >= 4]);
+  }
+  if (route === 'quran') {
+    const sel = app.querySelector('#q-reader-surah');
+    checks.push(['quran-reader', !!sel && sel.querySelectorAll('option:not([disabled])').length === 114 && view.includes('pembaca al-qur')]);
+    if (sel) {
+      sel.value = '1';
+      sel.dispatchEvent(new win.Event('change', { bubbles: true }));
+      await wait(800);
+      const qt = text();
+      checks.push(['quran-surah', qt.includes('Dengan nama Allah') && qt.includes('Putar') && qt.includes('Pembukaan')]);
+      checks.push(['quran-lanjut', qt.includes('1. Al-Fatihah · ayat 1')]);
+    }
   }
 }
 

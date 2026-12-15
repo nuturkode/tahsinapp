@@ -416,6 +416,18 @@ export const QuranView = {
     const savingHafalan = ref(false);
     const hafalanForm = reactive({ surah: 'Al-Baqarah', ayahFrom: 1, ayahTo: 5, score: 3 });
 
+    const reader = reactive({ loading: false, error: '', nomor: 0, nama: '', arti: '', jumlahAyat: 0, tempatTurun: '', ayat: [] });
+    const lastRead = computed(() => (state.profile && state.profile.lastRead) || null);
+    const audioState = reactive({ key: '', playing: false });
+    let audioEl = null;
+
+    const lastReadLabel = computed(() => {
+      const pos = lastRead.value;
+      if (!pos) return '';
+      const item = (surahs.value || []).find((s) => Number(s.nomor) === Number(pos.surah));
+      return `${pos.surah}. ${item ? item.nama : 'Surat ' + pos.surah} · ayat ${pos.ayah}`;
+    });
+
     const todayPct = computed(() =>
       Math.min(100, Math.round(((quran.value.todayPages || 0) / Math.max(1, quran.value.target || 1)) * 100))
     );
@@ -430,6 +442,98 @@ export const QuranView = {
         alertError(err);
       }
     });
+
+    function stopAudio() {
+      if (audioEl) audioEl.pause();
+      audioState.key = '';
+      audioState.playing = false;
+    }
+
+    function toggleAudio(url, key) {
+      if (!url || !window.Audio) return;
+      if (!audioEl) {
+        audioEl = new window.Audio();
+        audioEl.addEventListener('ended', () => {
+          audioState.key = '';
+          audioState.playing = false;
+        });
+        audioEl.addEventListener('error', () => {
+          audioState.key = '';
+          audioState.playing = false;
+          toast('Audio tidak dapat diputar', 'info');
+        });
+      }
+      if (audioState.key === key && audioState.playing) {
+        audioEl.pause();
+        audioState.playing = false;
+        return;
+      }
+      audioEl.src = url;
+      audioState.key = key;
+      audioState.playing = true;
+      const played = audioEl.play();
+      if (played && played.catch) {
+        played.catch(() => {
+          if (audioState.key === key) {
+            audioState.key = '';
+            audioState.playing = false;
+          }
+          toast('Audio tidak dapat diputar', 'info');
+        });
+      }
+    }
+
+    onUnmounted(stopAudio);
+
+    async function saveRead(surah, ayah) {
+      const pos = { surah: Number(surah), ayah: Math.max(1, Number(ayah) || 1), updatedAt: new Date().toISOString() };
+      if (state.profile) state.profile.lastRead = pos;
+      try {
+        const out = await api('quran.read', { surah: pos.surah, ayah: pos.ayah });
+        if (out && out.lastRead && state.profile) state.profile.lastRead = out.lastRead;
+      } catch (err) {
+        /* posisi lokal tetap; antre saat offline */
+      }
+    }
+
+    async function loadSurah(value, ayah) {
+      const nomor = Math.max(1, Math.min(114, Math.floor(Number(value) || 1)));
+      stopAudio();
+      reader.nomor = nomor;
+      reader.loading = true;
+      reader.error = '';
+      try {
+        const out = await api('quran.surah', { nomor });
+        const data = (out && out.surah) || out || {};
+        Object.assign(reader, data, { loading: false, error: '' });
+        const target = Math.min(Math.max(1, Number(ayah) || 1), Math.max(1, Number(data.jumlahAyat) || 1));
+        saveRead(nomor, target);
+        await nextTick();
+        const el = document.getElementById('ayah-' + target);
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) {
+        reader.loading = false;
+        reader.error = (err && err.message) || 'Gagal memuat surat. Coba lagi.';
+      }
+    }
+
+    function openSurah(value) {
+      loadSurah(value, 1);
+    }
+
+    function goSurah(delta) {
+      loadSurah(Math.max(1, Math.min(114, (Number(reader.nomor) || 1) + delta)), 1);
+    }
+
+    function continueReading() {
+      const pos = lastRead.value;
+      loadSurah(pos && pos.surah ? pos.surah : 1, pos && pos.ayah ? pos.ayah : 1);
+    }
+
+    function markAyah(nomor) {
+      saveRead(reader.nomor, nomor);
+      toast('Penanda bacaan disimpan');
+    }
 
     async function save() {
       saving.value = true;
@@ -504,7 +608,17 @@ export const QuranView = {
       savingHafalan,
       saveHafalan,
       reviewHafalan,
-      shortDate: fmtDateShort
+      shortDate: fmtDateShort,
+      reader,
+      lastRead,
+      lastReadLabel,
+      audioState,
+      loadSurah,
+      openSurah,
+      goSurah,
+      continueReading,
+      markAyah,
+      toggleAudio
     };
   }
 };

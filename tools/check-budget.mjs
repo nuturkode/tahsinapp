@@ -32,7 +32,9 @@ const ALLOWED_CDN = [
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/flatpickr@4\/dist\/l10n\/id\.js$/, // locale flatpickr
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/apexcharts@3$/, // dimuat saat dibutuhkan
   /^https:\/\/fonts\.googleapis\.com\/css2\?family=Amiri:wght@400;700&display=swap$/, // font Arab Amiri
-  /^https:\/\/fonts\.(googleapis|gstatic)\.com\/?$/ // preconnect font
+  /^https:\/\/fonts\.(googleapis|gstatic)\.com\/?$/, // preconnect font
+  /^https:\/\/equran\.id\/api\/v2\/surat\/$/, // data surat untuk mode demo statis
+  /^https:\/\/cdn\.equran\.id\/audio-(partial|full)\/$/ // audio murattal untuk mode demo statis
 ];
 
 const errors = [];

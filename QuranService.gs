@@ -1,27 +1,140 @@
-/** Al-Qur'an (EQuran.id) & catatan tilawah. */
+/** Al-Qur'an (EQuran.id), catatan tilawah, dan posisi baca terakhir. */
+
+var QURAN_API = 'https://equran.id/api/v2';
+var QURAN_QARI_KEY = '05';
+
+function pickQuranAudio_(map) {
+  if (!map || typeof map !== 'object') return '';
+  if (map[QURAN_QARI_KEY]) return String(map[QURAN_QARI_KEY]);
+  var keys = Object.keys(map);
+  return keys.length ? String(map[keys[0]] || '') : '';
+}
 
 function surahs_() {
-  var cached = cacheGet_('surahs:v2');
+  var cached = cacheGet_('surahs:v3');
   if (cached) return cached;
 
   var list = [];
   try {
-    var res = UrlFetchApp.fetch('https://equran.id/api/v2/surat', {
+    var res = UrlFetchApp.fetch(QURAN_API + '/surat', {
       muteHttpExceptions: true,
       headers: { Accept: 'application/json' }
     });
     var body = JSON.parse(res.getContentText());
     if (body && body.data) {
       list = body.data.map(function (s) {
-        return { nomor: Number(s.nomor), nama: String(s.namaLatin) };
+        return {
+          nomor: Number(s.nomor),
+          nama: String(s.namaLatin || s.nama || ''),
+          arti: String(s.arti || ''),
+          jumlahAyat: Number(s.jumlahAyat) || 0,
+          tempatTurun: String(s.tempatTurun || '')
+        };
       });
     }
   } catch (err) {
     list = [];
   }
 
-  if (list.length) cachePut_('surahs:v2', list, 21600);
+  if (list.length) cachePut_('surahs:v3', list, 21600);
   return list;
+}
+
+/* Cache satu surat dipecah beberapa kunci agar tiap nilai di bawah batas
+ * CacheService (100 KB); surat panjang seperti Al-Baqarah tidak muat satu kunci. */
+function surahCacheGet_(nomor) {
+  try {
+    var meta = cacheGet_('surah:v3:' + nomor + ':meta');
+    if (!meta || !meta.parts) return null;
+    var cache = CacheService.getScriptCache();
+    var text = '';
+    for (var i = 0; i < meta.parts; i++) {
+      var part = cache.get('surah:v3:' + nomor + ':p' + i);
+      if (!part) return null;
+      text += part;
+    }
+    return JSON.parse(text);
+  } catch (err) {
+    return null;
+  }
+}
+
+function surahCachePut_(nomor, data) {
+  try {
+    var json = JSON.stringify(data);
+    var size = 25000;
+    var parts = Math.ceil(json.length / size);
+    if (parts > 30) return;
+    var cache = CacheService.getScriptCache();
+    for (var i = 0; i < parts; i++) {
+      cache.put('surah:v3:' + nomor + ':p' + i, json.slice(i * size, (i + 1) * size), 21600);
+    }
+    cachePut_('surah:v3:' + nomor + ':meta', { parts: parts }, 21600);
+  } catch (err) {
+    // cache penuh/diblokir: surat tetap dikembalikan tanpa cache
+  }
+}
+
+function surahDetail_(nomor) {
+  var no = Number(nomor);
+  if (!(no >= 1 && no <= 114) || Math.floor(no) !== no) {
+    throw userError_('BAD_SURAH', 'Nomor surat tidak valid.');
+  }
+
+  var cached = surahCacheGet_(no);
+  if (cached) return cached;
+
+  var data = null;
+  try {
+    var res = UrlFetchApp.fetch(QURAN_API + '/surat/' + no, {
+      muteHttpExceptions: true,
+      headers: { Accept: 'application/json' }
+    });
+    var body = JSON.parse(res.getContentText());
+    if (body && body.data) data = body.data;
+  } catch (err) {
+    data = null;
+  }
+  if (!data) throw userError_('QURAN_UNAVAILABLE', 'Data surat belum bisa dimuat. Coba lagi sebentar.');
+
+  var out = {
+    nomor: Number(data.nomor) || no,
+    nama: String(data.namaLatin || ''),
+    arti: String(data.arti || ''),
+    jumlahAyat: Number(data.jumlahAyat) || 0,
+    tempatTurun: String(data.tempatTurun || ''),
+    ayat: []
+  };
+  var list = data.ayat || [];
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    out.ayat.push({
+      nomor: Number(a.nomorAyat) || i + 1,
+      arab: String(a.teksArab || ''),
+      arti: String(a.teksIndonesia || ''),
+      audio: pickQuranAudio_(a.audio)
+    });
+  }
+  if (!out.jumlahAyat) out.jumlahAyat = out.ayat.length;
+  surahCachePut_(no, out);
+  return out;
+}
+
+function saveQuranRead_(user, payload) {
+  var surah = Number(payload && payload.surah);
+  if (!(surah >= 1 && surah <= 114) || Math.floor(surah) !== surah) {
+    throw userError_('BAD_SURAH', 'Nomor surat tidak valid.');
+  }
+  var ayah = Math.round(clamp_(payload && payload.ayah, 1, 300, 1));
+  getProfile_(user);
+  withLock_(function () {
+    updateRow_('Profiles', 'user_id', user.id, {
+      last_surah: surah,
+      last_ayah: ayah,
+      last_read_at: nowIso_()
+    });
+  });
+  return { lastRead: lastReadDto_(getProfile_(user)) };
 }
 
 function quranLogs_(user) {

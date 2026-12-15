@@ -55,7 +55,20 @@ function defaultProfile_(user) {
     updated_at: nowIso_(),
     card_palette: 'emerald',
     card_theme: 'dark',
-    card_show_name: 'TRUE'
+    card_show_name: 'TRUE',
+    last_surah: 0,
+    last_ayah: 0,
+    last_read_at: ''
+  };
+}
+
+function lastReadDto_(row) {
+  var surah = Number(row && row.last_surah) || 0;
+  if (surah < 1) return null;
+  return {
+    surah: surah,
+    ayah: Math.max(1, Number(row && row.last_ayah) || 1),
+    updatedAt: String((row && row.last_read_at) || '')
   };
 }
 
@@ -72,7 +85,8 @@ function profileDto_(row) {
     notifChannel: row.notif_channel || 'calendar',
     cardPalette: row.card_palette || 'emerald',
     cardTheme: row.card_theme === 'light' ? 'light' : 'dark',
-    cardShowName: row.card_show_name === '' || row.card_show_name === undefined ? true : asBool_(row.card_show_name)
+    cardShowName: row.card_show_name === '' || row.card_show_name === undefined ? true : asBool_(row.card_show_name),
+    lastRead: lastReadDto_(row)
   };
 }
 

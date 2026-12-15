@@ -199,6 +199,7 @@ const QUEUEABLE_ACTIONS = [
   'ramadhan.save',
   'profile.save',
   'journal.save',
+  'quran.read',
   'quran.log',
   'qadha.adjust',
   'hafalan.save',

@@ -192,6 +192,14 @@ var ROUTES = {
     return { surahs: surahs_() };
   },
 
+  'quran.surah': function (payload) {
+    return { surah: surahDetail_(payload && payload.nomor) };
+  },
+
+  'quran.read': function (payload, user) {
+    return saveQuranRead_(user, payload);
+  },
+
   'dhikr.log': function (payload, user) {
     var profile = getProfile_(user);
     var date = String(payload.date || todayISO_());

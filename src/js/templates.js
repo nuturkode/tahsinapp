@@ -591,6 +591,45 @@ export const tplQuran = /* html */ `
     </div>
   </section>
 
+  <section class="card space-y-3 px-4 py-4">
+    <h2 class="text-sm font-bold">Pembaca Al-Qur'an</h2>
+    <div class="flex items-center justify-between gap-2 rounded-xl bg-brand-soft px-3 py-2 dark:bg-[#103328]">
+      <p class="min-w-0 flex-1 truncate text-xs font-semibold"><span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Lanjutkan bacaan</span>{{ lastRead ? lastReadLabel : 'Belum ada posisi bacaan.' }}</p>
+      <button type="button" class="btn-primary shrink-0 !min-h-9 !px-3 !text-xs" @click="continueReading">{{ lastRead ? 'Lanjutkan' : 'Mulai' }}</button>
+    </div>
+    <div>
+      <label class="label" for="q-reader-surah">Pilih surat</label>
+      <select id="q-reader-surah" class="input" :value="reader.nomor" @change="openSurah($event.target.value)">
+        <option value="0" disabled>Pilih surat…</option>
+        <option v-for="s in surahs" :key="s.nomor" :value="s.nomor">{{ s.nomor }}. {{ s.nama }}</option>
+      </select>
+    </div>
+    <p v-if="reader.loading" class="py-3 text-center text-xs text-muted">Memuat surat…</p>
+    <p v-else-if="reader.error" class="py-3 text-center text-xs text-muted">{{ reader.error }} <button type="button" class="font-semibold text-brand" @click="loadSurah(reader.nomor, 1)">Coba lagi</button></p>
+    <div v-else-if="reader.nomor">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-bold">{{ reader.nomor }}. {{ reader.nama }}</p>
+          <p class="truncate text-[10px] text-muted">{{ reader.arti }} · {{ reader.jumlahAyat }} ayat</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-1">
+          <button type="button" class="btn-quiet !px-2" aria-label="Surat sebelumnya" :disabled="reader.nomor <= 1" @click="goSurah(-1)">‹</button>
+          <button type="button" class="btn-quiet !px-2" aria-label="Surat berikutnya" :disabled="reader.nomor >= 114" @click="goSurah(1)">›</button>
+        </div>
+      </div>
+      <ol class="mt-3 divide-y divide-line dark:divide-[#174438]">
+        <li v-for="a in reader.ayat" :id="'ayah-' + a.nomor" :key="a.nomor" class="py-3">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-[10px] font-bold text-brand dark:bg-[#103328] dark:text-[#7fdcc4]" :aria-label="'Tandai ayat ' + a.nomor" @click="markAyah(a.nomor)">{{ a.nomor }}</button>
+            <button v-if="a.audio" type="button" class="btn-quiet !min-h-7 !px-2" @click="toggleAudio(a.audio, 'a' + a.nomor)">{{ audioState.key === 'a' + a.nomor && audioState.playing ? 'Jeda' : 'Putar' }}</button>
+          </div>
+          <p class="arabic mt-2 text-xl leading-loose">{{ a.arab }}</p>
+          <p class="mt-2 text-xs leading-relaxed">{{ a.arti }}</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
   <section class="card px-4 py-4">
     <div class="flex items-start justify-between gap-2">
       <div>
@@ -685,12 +724,6 @@ export const tplQuran = /* html */ `
     <button type="button" class="btn-primary mt-4 w-full" :disabled="saving" @click="save">
       {{ saving ? 'Menyimpan…' : 'Simpan catatan' }}
     </button>
-  </section>
-
-  <section class="card px-4 py-4">
-    <p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Ayat pilihan · Al-Baqarah 255</p>
-    <p class="arabic mt-2 text-2xl leading-loose">اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ</p>
-    <p class="mt-2 text-xs leading-relaxed text-muted">"Allah, tidak ada tuhan selain Dia, Yang Mahahidup, Yang terus-menerus mengurus makhluk-Nya."</p>
   </section>
 
   <section class="card px-4 py-4">
