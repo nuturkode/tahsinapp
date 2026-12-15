@@ -554,11 +554,13 @@ Fitur yang sudah berfungsi di preview: dasbor + countdown detik, checklist shola
 
 ```bash
 npm ci                 # install devDependencies (tailwind, esbuild, vue, happy-dom)
-npm run build          # dist/ untuk preview
-npm run check          # validasi 10 template Vue
+npm run build          # dist/ untuk preview, lalu otomatis npm run check
+npm run check          # validasi template Vue + anggaran performa (lihat di bawah)
 npm run smoke          # mount + buka semua route di happy-dom, cek error runtime
 npm run dev            # build + server statis di 0.0.0.0:3000
 ```
+
+**Anggaran performa** (`tools/check-budget.mjs`, bagian dari `npm run check` dan `npm run build`): total `dist/` maksimal 350 KB; URL eksternal hanya yang ada di `ALLOWED_CDN` (Vue dari jsdelivr, font Plus Jakarta Sans + Amiri dari Google Fonts, library *lazy* SweetAlert2/flatpickr/ApexCharts); ikon di `dist/app.js` harus ada dalam subset 31 ikon di `tools/icon-subset.mjs`; dan font ikon di `dist/styles.css` harus cocok dengan `tools/icon-subset.lock.json`. Bila salah satu gagal, `npm run build`/`release`/`gas:release` berhenti sebelum push atau deploy. Untuk menambah CDN atau ikon baru dengan sengaja, ubah daftar di `tools/check-budget.mjs` (CDN) atau `tools/icon-subset.mjs` lalu `npm run icons:fetch` (ikon).
 
 ### 14.3.1 Deploy ke Apps Script dengan `clasp`
 

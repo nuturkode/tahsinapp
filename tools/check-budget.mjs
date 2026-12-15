@@ -1,0 +1,138 @@
+/**
+ * Anggaran performa untuk `npm run check` (dipakai juga oleh `npm run build`).
+ *
+ * Gagal (exit 1) bila:
+ *   1. total ukuran dist/ melewati batas,
+ *   2. ada script atau stylesheet CDN/eksternal di luar daftar yang diizinkan,
+ *      baik di HTML (dist/index.html, AppShell.html, ui/*.html) maupun di app.js,
+ *   3. ada ikon di luar subset yang ditanam di font, atau font di dist/styles.css
+ *      tidak cocok dengan tools/icon-subset.lock.json.
+ *
+ * Jalankan setelah build: `npm run build` (yang otomatis memanggil `npm run check`).
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { MATERIAL_ICONS } from './icon-subset.mjs';
+
+/* Batas total isi dist/ (app.js + styles.css + index.html + lain-lain).
+ * Sekarang ±226 KB; beri ruang tumbuh, tetapi cukup ketat untuk menangkap
+ * library besar atau font penuh yang tanpa sengaja masuk lagi. */
+const DIST_BUDGET_KB = 350;
+const DIST_BUDGET_BYTES = DIST_BUDGET_KB * 1024;
+
+/* Semua URL eksternal yang boleh muncul di HTML atau app.js.
+ * Tambah entri di sini HANYA bila memang disengaja dan sudah diukur dampaknya. */
+const ALLOWED_CDN = [
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/vue@3\/dist\/vue\.global\.prod\.js$/, // Vue 3
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11$/, // dimuat saat dibutuhkan
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/flatpickr@4\/dist\/flatpickr\.min\.(js|css)$/, // dimuat saat dibutuhkan
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/flatpickr@4\/dist\/l10n\/id\.js$/, // locale flatpickr
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/apexcharts@3$/, // dimuat saat dibutuhkan
+  /^https:\/\/fonts\.googleapis\.com\/css2\?family=Plus\+Jakarta\+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap$/, // font teks
+  /^https:\/\/fonts\.(googleapis|gstatic)\.com\/?$/ // preconnect font
+];
+
+const errors = [];
+const kb = (b) => (b / 1024).toFixed(1);
+
+/* 1. Ukuran dist/ */
+if (!existsSync('dist')) {
+  console.error('✗ dist/ belum ada — jalankan `npm run build` dulu.');
+  process.exit(1);
+}
+const walk = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name)) : [join(dir, d.name)]));
+const distFiles = walk('dist').sort();
+const sizes = distFiles.map((f) => ({ f, bytes: statSync(f).size }));
+const totalBytes = sizes.reduce((sum, x) => sum + x.bytes, 0);
+const detail = sizes.map((s) => `${s.f.replace(/^dist\//, '')} ${kb(s.bytes)} KB`).join(', ');
+if (totalBytes > DIST_BUDGET_BYTES) {
+  errors.push(
+    `total dist/ ${kb(totalBytes)} KB melewati anggaran ${DIST_BUDGET_KB} KB (lebih ${kb(totalBytes - DIST_BUDGET_BYTES)} KB): ${detail}`
+  );
+} else {
+  console.log(`✓ ukuran dist/: ${kb(totalBytes)} KB dari anggaran ${DIST_BUDGET_KB} KB (${detail})`);
+}
+
+/* 2. Script/stylesheet CDN di luar daftar */
+const htmlFiles = ['dist/index.html', 'AppShell.html', 'ui/Styles.html', 'ui/App.html'].filter((f) => existsSync(f));
+const refs = [];
+for (const file of htmlFiles) {
+  const text = readFileSync(file, 'utf8');
+  for (const tag of text.matchAll(/<(?:script|link)\b[^>]*>/g)) {
+    const m = tag[0].match(/\b(?:src|href)="(https?:\/\/[^"]+)"/);
+    if (m) refs.push({ file, url: m[1] });
+  }
+}
+const js = readFileSync('dist/app.js', 'utf8');
+for (const m of js.matchAll(/https?:\/\/[^"'`\\\s)]+/g)) refs.push({ file: 'dist/app.js', url: m[0] });
+
+const isShareLink = (u) => /^https:\/\/wa\.me\//.test(u); // tautan bagikan, bukan aset
+const external = new Set();
+const offending = new Map();
+for (const { file, url } of refs) {
+  if (isShareLink(url)) continue;
+  const clean = url.replace(/[),.;]+$/, '');
+  external.add(clean);
+  if (!ALLOWED_CDN.some((re) => re.test(clean)) && !offending.has(clean)) offending.set(clean, file);
+}
+if (offending.size) {
+  const list = [...offending].map(([url, file]) => `    ${url}  (${file})`).join('\n');
+  errors.push(
+    `URL eksternal di luar daftar yang diizinkan:\n${list}\n  Bila memang disengaja, tambahkan ke ALLOWED_CDN di tools/check-budget.mjs dan ukur dampaknya.`
+  );
+} else {
+  console.log(`✓ CDN: ${external.size} URL eksternal, semuanya di daftar yang diizinkan`);
+}
+
+/* 3. Ikon di luar subset + font tertanam */
+function iconsIn(text) {
+  const set = new Set();
+  for (const m of text.matchAll(/material-symbols-rounded[^>]*>\s*([a-z0-9_]+)\s*</g)) set.add(m[1]);
+  for (const m of text.matchAll(/icon:\s*["']([a-z0-9_]+)["']/g)) set.add(m[1]);
+  for (const m of text.matchAll(/icon="([a-z0-9_]+)"/g)) set.add(m[1]);
+  for (const m of text.matchAll(/material-symbols-rounded[\s\S]{0,160}?\?\s*["']([a-z0-9_]+)["']\s*:\s*["']([a-z0-9_]+)["']/g)) {
+    set.add(m[1]);
+    set.add(m[2]);
+  }
+  return set;
+}
+const usedIcons = iconsIn(js);
+const outside = [...usedIcons].filter((i) => !MATERIAL_ICONS.includes(i)).sort();
+if (outside.length) {
+  errors.push(
+    `ikon di luar subset (${MATERIAL_ICONS.length} ikon terdaftar) dipakai di dist/app.js: ${outside.join(', ')}\n  Tambahkan ke tools/icon-subset.mjs lalu jalankan \`npm run icons:fetch\` dan \`npm run build\`.`
+  );
+}
+
+const css = readFileSync('dist/styles.css', 'utf8');
+const faceAt = css.indexOf("font-family:'Material Symbols Rounded'");
+const b64 = faceAt >= 0 ? (css.slice(faceAt).match(/base64,([A-Za-z0-9+/=]+)/) || [])[1] : null;
+if (!b64) {
+  errors.push('font ikon Material Symbols Rounded (data URI) tidak ditemukan di dist/styles.css — font ikon jangan diambil dari CDN.');
+} else {
+  let lock = null;
+  try {
+    lock = JSON.parse(readFileSync('tools/icon-subset.lock.json', 'utf8'));
+  } catch {
+    lock = null;
+  }
+  const embedded = Buffer.from(b64, 'base64').length;
+  if (!lock) {
+    errors.push('tools/icon-subset.lock.json tidak terbaca — jalankan `npm run icons:fetch`.');
+  } else if (JSON.stringify(lock.icons) !== JSON.stringify(MATERIAL_ICONS)) {
+    errors.push('daftar ikon di tools/icon-subset.mjs berbeda dengan tools/icon-subset.lock.json — jalankan `npm run icons:fetch`.');
+  } else if (embedded !== lock.bytes) {
+    errors.push(
+      `font di dist/styles.css ${kb(embedded)} KB berbeda dengan kunci subset ${kb(lock.bytes)} KB — jalankan \`npm run icons:fetch\` lalu \`npm run build\`.`
+    );
+  } else {
+    console.log(`✓ ikon: ${usedIcons.size} ikon di dist/app.js, semuanya di subset (${MATERIAL_ICONS.length} terdaftar); font ${kb(embedded)} KB cocok dengan kunci`);
+  }
+}
+
+if (errors.length) {
+  for (const e of errors) console.error(`\n✗ ${e}`);
+  process.exit(1);
+}
+console.log('✓ anggaran performa lolos');
