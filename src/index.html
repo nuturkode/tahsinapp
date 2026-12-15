@@ -9,8 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4/dist/flatpickr.min.css" />
+  <!-- Font ikon Material Symbols Rounded ditanam di ./styles.css (tanpa CDN). -->
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -18,11 +17,9 @@
   <div id="boot" class="grid min-h-screen place-items-center text-brand">
     <p class="animate-pulse text-sm font-medium">Memuat IbadahKu…</p>
   </div>
+  <!-- SweetAlert2, flatpickr, dan ApexCharts dimuat sesuai kebutuhan oleh
+       ./app.js (core.js), bukan saat halaman dibuka. -->
   <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4/dist/flatpickr.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4/dist/l10n/id.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -10,24 +10,14 @@
  * Jalankan `npm run release` (build web + build GAS) sebelum `clasp push`.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { iconFontFace } from './icon-face.mjs';
 
 const read = (p) => readFileSync(p, 'utf8');
 const css = read('dist/styles.css');
 const js = read('dist/app.js');
 
-/*
- * Font ikon subset (32 KB) ditanam langsung sebagai data URI. Dengan begitu
- * tidak ada permintaan font ikon ke CDN sama sekali: ikon sudah tersedia saat
- * paint pertama, tidak pernah tampil sebagai nama ikon, dan tidak bergantung
- * pada jangkauan fonts.gstatic.com. Segarkan dengan `npm run icons:fetch`.
- */
-let iconFont;
-try {
-  iconFont = readFileSync('assets/material-symbols-rounded.woff2').toString('base64');
-} catch (err) {
-  throw new Error('assets/material-symbols-rounded.woff2 tidak ada. Jalankan `npm run icons:fetch` dulu.');
-}
-const iconFace = `@font-face{font-family:'Material Symbols Rounded';font-style:normal;font-weight:300 600;font-display:block;src:url(data:font/woff2;base64,${iconFont}) format('woff2')}`;
+/* Font ikon subset (32 KB) ditanam sebagai data URI (lihat tools/icon-face.mjs). */
+const iconFace = iconFontFace();
 
 if (/<\?/.test(css) || /<\?/.test(js)) {
   throw new Error('Kode mengandung "<?" yang akan dieksekusi sebagai scriptlet Apps Script. Hentikan build.');
