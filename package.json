@@ -7,7 +7,7 @@
   "scripts": {
     "build:css": "tailwindcss -i src/styles/input.css -o dist/styles.css --minify && node tools/prepend-font-faces.mjs",
     "build:js": "node tools/build-js.mjs",
-    "build:html": "node tools/copy-index.mjs",
+    "build:html": "node tools/copy-index.mjs && node tools/build-pwa.mjs",
     "build": "npm run build:css && npm run build:js && npm run build:html && npm run check",
     "build:gas": "node tools/build-gas.mjs",
     "release": "npm run build && npm run build:gas",

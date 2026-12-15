@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { state, busy, api, applyBootstrap, applyTheme, initRouter, cachedTheme, readSnapshot } from './core.js';
+import { state, busy, api, applyBootstrap, applyTheme, initRouter, cachedTheme, readSnapshot, initOffline, flushQueue } from './core.js';
 import { tplRoot } from './templates.js';
 import { TopBar, BottomNav, SideNav } from './components.js';
 import {
@@ -19,7 +19,7 @@ function mount() {
   const app = createApp({
     render: tplRoot,
     setup() {
-      return { state, busy };
+      return { state, busy, flushQueued: flushQueue };
     }
   });
 
@@ -44,6 +44,7 @@ function mount() {
 
 (async function main() {
   initRouter();
+  initOffline();
 
   // Tema diterapkan sebelum render pertama supaya tidak berkedip terang.
   const theme = cachedTheme();
@@ -62,6 +63,7 @@ function mount() {
     const data = await api('bootstrap');
     applyBootstrap(data, true);
     applyTheme((data.profile && data.profile.theme) || 'light');
+    flushQueue();
   } catch (err) {
     state.error = (err && err.message) || 'Gagal memuat data awal. Coba muat ulang halaman.';
     applyTheme('light');

@@ -16,8 +16,9 @@ import { join } from 'node:path';
 import { MATERIAL_ICONS } from './icon-subset.mjs';
 
 /* Batas total isi dist/ (app.js + styles.css + index.html + lain-lain).
- * Sekarang ±226 KB; beri ruang tumbuh, tetapi cukup ketat untuk menangkap
- * library besar atau font penuh yang tanpa sengaja masuk lagi. */
+ * Sekarang ±341 KB (termasuk manifest, service worker, dan ikon PWA); beri
+ * ruang tumbuh, tetapi cukup ketat untuk menangkap library besar atau font
+ * penuh yang tanpa sengaja masuk lagi. */
 const DIST_BUDGET_KB = 350;
 const DIST_BUDGET_BYTES = DIST_BUDGET_KB * 1024;
 
@@ -148,6 +149,39 @@ if (!css.includes("font-family:'Plus Jakarta Sans'") || !css.includes(`base64,${
   );
 } else {
   console.log(`✓ font teks: Plus Jakarta Sans subset Latin tertanam (${kb(pjsB64.length * 0.75)} KB woff2)`);
+}
+
+/* 5. Berkas PWA versi statis: manifest + ikon + service worker */
+const manifestPath = 'dist/manifest.webmanifest';
+const swPath = 'dist/sw.js';
+if (!existsSync(manifestPath) || !existsSync(swPath)) {
+  errors.push('manifest.webmanifest atau sw.js tidak ada di dist/ — jalankan `npm run build`.');
+} else {
+  const pwaErrors = [];
+  let manifest = null;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch {
+    pwaErrors.push('manifest.webmanifest bukan JSON yang valid');
+  }
+  if (manifest) {
+    if (manifest.display !== 'standalone') pwaErrors.push('manifest.display harus "standalone"');
+    if (!manifest.start_url || !manifest.name || !manifest.short_name) pwaErrors.push('manifest kurang name/short_name/start_url');
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+    for (const size of ['192x192', '512x512']) {
+      const icon = icons.find((i) => i.sizes === size);
+      if (!icon) pwaErrors.push(`manifest tidak mencantumkan ikon ${size}`);
+      else if (!existsSync(join('dist', icon.src.replace(/^\.\//, '')))) pwaErrors.push(`berkas ikon ${icon.src} tidak ada di dist/`);
+    }
+  }
+  const sw = readFileSync(swPath, 'utf8');
+  if (sw.includes('__CACHE_VERSION__')) pwaErrors.push('sw.js masih memuat penanda __CACHE_VERSION__');
+  for (const rel of ['index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png']) {
+    if (!sw.includes(`'./${rel}'`)) pwaErrors.push(`daftar precache sw.js tidak memuat ${rel}`);
+    if (!existsSync(join('dist', rel))) pwaErrors.push(`berkas precache dist/${rel} tidak ada`);
+  }
+  if (pwaErrors.length) errors.push(`PWA tidak valid:\n${pwaErrors.map((e) => `    - ${e}`).join('\n')}`);
+  else console.log(`✓ PWA: manifest + ikon 192/512 + sw.js (${kb(statSync(swPath).size)} KB) siap`);
 }
 
 if (errors.length) {

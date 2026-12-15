@@ -16,6 +16,10 @@ export const tplRoot = /* html */ `
 
     <main class="mx-auto w-full max-w-3xl px-4 pt-4 sm:px-6">
       <p v-if="state.error" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ state.error }}</p>
+      <p v-if="state.queue" class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/40 bg-gold-soft px-4 py-2.5 text-xs text-[#6b5518] dark:border-gold/30 dark:bg-[#2a2411] dark:text-gold" role="status">
+        <span>{{ state.queue }} perubahan menunggu koneksi.</span>
+        <button type="button" class="btn-ghost !min-h-8 !px-2.5 !text-xs" @click="flushQueued">Kirim ulang</button>
+      </p>
 
       <div v-if="!state.ready" class="space-y-3" aria-busy="true" aria-live="polite" aria-label="Memuat data ibadah">
         <div class="card animate-pulse p-5">

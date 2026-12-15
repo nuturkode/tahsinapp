@@ -1,0 +1,26 @@
+{
+  "name": "IbadahKu — Ibadah Harian Muslim",
+  "short_name": "IbadahKu",
+  "description": "Dasbor ibadah harian: jadwal sholat, tilawah, dzikir, dan laporan amal.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#0B3B33",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

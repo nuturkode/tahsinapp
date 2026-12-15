@@ -24,7 +24,8 @@ export const state = reactive({
   cities: [],
   citiesLoaded: false,
   demo: false,
-  error: ''
+  error: '',
+  queue: 0
 });
 
 export const busy = computed(() => state.loading > 0);
@@ -171,24 +172,132 @@ function reportPerf(action, kind, clientMs, serverMs) {
   }
 }
 
+async function callApi(action, payload) {
+  if (gasRunner()) {
+    const out = await gasCall(action, payload);
+    return { data: out.data, meta: out.meta };
+  }
+  return { data: await mockCall(action, payload), meta: null };
+}
+
+/* ------------------------------------------------- antrean simpan gagal */
+/* Simpan yang gagal karena jaringan (sinyal lemah/offline) disimpan dulu di
+ * localStorage lalu dikirim ulang berurutan saat koneksi kembali atau aplikasi
+ * dibuka lagi. Kesalahan validasi/izin dari server tidak diantrekan. */
+const QUEUE_KEY = 'ibadahku.queue.v1';
+const QUEUE_LIMIT = 50;
+let flushing = false;
+
+function isNetworkError(err) {
+  return Boolean(err && err.code === 'NETWORK');
+}
+
+function readQueue() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(QUEUE_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((item) => item && typeof item.action === 'string') : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function writeQueue(list) {
+  try {
+    if (list.length) window.localStorage.setItem(QUEUE_KEY, JSON.stringify(list));
+    else window.localStorage.removeItem(QUEUE_KEY);
+  } catch (err) {
+    /* kuota penuh/diblokir: antrean tidak bisa disimpan */
+  }
+  state.queue = list.length;
+}
+
+function enqueueSave(action, payload) {
+  const list = readQueue();
+  const serialized = JSON.stringify(payload || {});
+  if (!list.some((item) => item.action === action && JSON.stringify(item.payload || {}) === serialized)) {
+    list.push({ action, payload: payload || {}, at: Date.now() });
+    while (list.length > QUEUE_LIMIT) list.shift();
+  }
+  writeQueue(list);
+}
+
+/** Kirim ulang simpanan yang tertunda, berurutan. Aman dipanggil berulang. */
+export async function flushQueue() {
+  if (flushing) return;
+  const pending = readQueue();
+  if (!pending.length) {
+    if (state.queue !== 0) state.queue = 0;
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  flushing = true;
+  let sent = 0;
+  let stopped = false;
+  const remaining = [];
+  for (const item of pending) {
+    if (stopped) {
+      remaining.push(item);
+      continue;
+    }
+    try {
+      await callApi(item.action, item.payload);
+      sent++;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        remaining.push(item);
+        stopped = true;
+      }
+      /* kesalahan bisnis (validasi/izin): buang agar antrean tidak macet */
+    }
+  }
+  flushing = false;
+  writeQueue(remaining);
+  if (sent) {
+    try {
+      const fresh = await callApi('bootstrap', {});
+      applyBootstrap(fresh.data, true);
+    } catch (err) {
+      /* data layar ikut segar saat bootstrap berikutnya */
+    }
+    toast(`${sent} perubahan tertunda sudah terkirim`, 'info');
+  }
+}
+
+/** Daftarkan service worker (hanya versi statis) + siapkan antrean offline. */
+export function initOffline() {
+  state.queue = readQueue().length;
+  if (typeof window === 'undefined') return;
+  window.addEventListener('online', () => {
+    flushQueue();
+  });
+  if ('serviceWorker' in navigator && !gasRunner() && /^https?:$/.test(window.location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
 export async function api(action, payload = {}) {
   state.loading++;
   const kind = perfKind(action);
   const started = performance.now();
   try {
-    let result;
-    let meta = null;
-    if (gasRunner()) {
-      const out = await gasCall(action, payload);
-      result = out.data;
-      meta = out.meta;
-    } else {
-      result = await mockCall(action, payload);
+    let out;
+    try {
+      out = await callApi(action, payload);
+    } catch (err) {
+      if (kind === 'save' && isNetworkError(err)) {
+        enqueueSave(action, payload);
+        throw {
+          code: 'QUEUED',
+          queued: true,
+          message: 'Tidak ada koneksi. Perubahan disimpan di antrean dan akan dikirim saat koneksi kembali.'
+        };
+      }
+      throw err;
     }
     if (kind && Math.random() < PERF_SAMPLE) {
-      reportPerf(action, kind, performance.now() - started, meta && meta.ms);
+      reportPerf(action, kind, performance.now() - started, out.meta && out.meta.ms);
     }
-    return result;
+    return out.data;
   } finally {
     state.loading = Math.max(0, state.loading - 1);
   }
@@ -507,6 +616,22 @@ export function toast(title, icon = 'success') {
 
 export function alertError(err) {
   const message = (err && (err.message || err.code)) || 'Terjadi kesalahan.';
+  if (err && err.queued) {
+    ensureSwal().then((Swal) => {
+      if (!Swal) {
+        state.error = message;
+        return;
+      }
+      Swal.fire({
+        title: 'Masuk antrean',
+        text: message,
+        confirmButtonText: 'Tutup',
+        confirmButtonColor: '#0E7C66',
+        customClass: { popup: 'rounded-2xl' }
+      });
+    });
+    return;
+  }
   ensureSwal().then((Swal) => {
     if (!Swal) {
       state.error = message;
