@@ -133,6 +133,28 @@ win.fetch = async (url) => {
   };
 };
 
+/* Kunci jam smoke ke Selasa, 15 Desember 2026 pukul 10.00 waktu lokal.
+ * Tanggal ini bukan hari yang dilarang berpuasa (Idul Fitri, Idul Adha, Tasyrik),
+ * sehingga alur catat puasa tidak bergantung pada tanggal saat tes dijalankan.
+ * Validasi aplikasi tetap memakai aturan sebenarnya. */
+const FIXED_NOW = new Date(2026, 11, 15, 10, 0, 0).getTime();
+const RealDate = Date;
+class FixedDate extends RealDate {
+  constructor(...args) {
+    if (args.length === 0) super(FIXED_NOW);
+    else super(...args);
+  }
+  static now() {
+    return FIXED_NOW;
+  }
+}
+setGlobal('Date', FixedDate);
+try {
+  Object.defineProperty(win, 'Date', { value: FixedDate, configurable: true, writable: true });
+} catch (err) {
+  /* window.Date tidak dapat ditimpa: global Date sudah cukup */
+}
+
 /* dist/app.js sudah memuat Vue dan template terkompilasi sendiri (tanpa window.Vue). */
 new Function(readFileSync('dist/app.js', 'utf8'))();
 
@@ -176,6 +198,7 @@ for (const [route, needles] of routes) {
   }
   if (route === 'kalender') {
     checks.push(['kalender-grid', app.querySelectorAll('main button').length >= 30]);
+    checks.push(['tanggal-tetap', view.includes('selasa, 15 desember 2026')]);
   }
   if (route === 'target') {
     checks.push(['target-checklist', app.querySelectorAll('button[aria-pressed]').length >= 4]);
