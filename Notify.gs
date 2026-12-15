@@ -162,14 +162,47 @@ function syncCalendar_(row) {
     if (reminder.description) description += ' ' + reminder.description;
     description += ' · ' + fastingDate;
 
-    var existingFasting = calendar.getEvents(start, end, { search: title });
-    if (existingFasting.length) {
+    // Cari berdasarkan slot waktu, bukan judul, agar perubahan judul saat qadha
+    // diaktifkan/dinonaktifkan tidak meninggalkan event lama.
+    var slotEvents = calendar.getEvents(start, end);
+    var existingFasting = [];
+    for (var e = 0; e < slotEvents.length; e++) {
+      var oldDesc = '';
       try {
-        existingFasting[0].setDescription(description);
+        oldDesc = String(slotEvents[e].getDescription() || '');
       } catch (err) {
-        // event lama tetap dipakai bila tidak bisa diperbarui
+        // abaikan event yang deskripsinya tidak bisa dibaca
       }
-      continue;
+      if (oldDesc.indexOf('IbadahKu · pengingat puasa.') === 0) existingFasting.push(slotEvents[e]);
+    }
+
+    if (existingFasting.length) {
+      var keep = existingFasting[0];
+      var titleUpdated = false;
+      try {
+        keep.setTitle(title);
+        titleUpdated = true;
+      } catch (err) {
+        // coba hapus dan buat ulang bila judul tidak bisa diperbarui
+      }
+      try {
+        keep.setDescription(description);
+      } catch (err) {
+        // deskripsi lama dipertahankan bila tidak bisa diperbarui
+      }
+      for (var x = 1; x < existingFasting.length; x++) {
+        try {
+          existingFasting[x].deleteEvent();
+        } catch (err) {
+          // duplikat yang tidak bisa dihapus dicoba lagi pada job berikutnya
+        }
+      }
+      if (titleUpdated) continue;
+      try {
+        keep.deleteEvent();
+      } catch (err) {
+        continue;
+      }
     }
 
     calendar.createEvent(title, start, end, {
