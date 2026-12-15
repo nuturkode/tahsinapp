@@ -143,15 +143,15 @@ win.fetch = async (url) => {
  * Tanggal ini bukan hari yang dilarang berpuasa (Idul Fitri, Idul Adha, Tasyrik),
  * sehingga alur catat puasa tidak bergantung pada tanggal saat tes dijalankan.
  * Validasi aplikasi tetap memakai aturan sebenarnya. */
-const FIXED_NOW = new Date(2026, 11, 15, 10, 0, 0).getTime();
+let fixedNow = new Date(2026, 11, 15, 10, 0, 0).getTime();
 const RealDate = Date;
 class FixedDate extends RealDate {
   constructor(...args) {
-    if (args.length === 0) super(FIXED_NOW);
+    if (args.length === 0) super(fixedNow);
     else super(...args);
   }
   static now() {
-    return FIXED_NOW;
+    return fixedNow;
   }
 }
 setGlobal('Date', FixedDate);
@@ -162,7 +162,8 @@ try {
 }
 
 /* dist/app.js sudah memuat Vue dan template terkompilasi sendiri (tanpa window.Vue). */
-new Function(readFileSync('dist/app.js', 'utf8'))();
+const appSource = readFileSync('dist/app.js', 'utf8');
+new Function(appSource)();
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 await wait(900);
@@ -230,10 +231,14 @@ async function goRoute(route, delay = 650) {
   await wait(delay);
 }
 
-function clickButton(label) {
-  const btn = [...app.querySelectorAll('button')].find(
+function findButton(label) {
+  return [...app.querySelectorAll('button')].find(
     (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === label
   );
+}
+
+function clickButton(label) {
+  const btn = findButton(label);
   if (!btn) return false;
   btn.click();
   return true;
@@ -316,37 +321,60 @@ function clickCalendarDay(day) {
   return true;
 }
 
-async function rejectedOnProhibited(dateISO, day) {
-  const beforeCalls = swalCalls.length;
+async function disabledOnProhibited(dateISO, day, reason) {
   const selected = clickCalendarDay(day);
   await wait(80);
-  const noteShown = /dilarang berpuasa pada hari ini/i.test(text());
-  const clicked = clickButton('Puasa');
+  const noteShown = new RegExp(`dilarang berpuasa pada tanggal ini:\\s*${reason}`, 'i').test(text());
+  const puasaBtn = findButton('Puasa');
+  const batalBtn = findButton('Batal');
+  const puasaDisabled = Boolean(puasaBtn && puasaBtn.disabled);
+  const batalEnabled = Boolean(batalBtn && !batalBtn.disabled);
+  const beforeCalls = swalCalls.length;
+  if (puasaBtn) puasaBtn.click();
   await wait(350);
-  const newCalls = swalCalls.slice(beforeCalls);
-  const rejected = newCalls.some(
-    (call) => call && call.icon === 'error' && /dilarang berpuasa/i.test(String(call.text || ''))
-  );
+  const noDialog = swalCalls.length === beforeCalls;
   const db = JSON.parse(win.localStorage.getItem('ibadahku:demo:v1') || '{}');
   const stored = Boolean(db.fastings && Object.prototype.hasOwnProperty.call(db.fastings, dateISO));
-  return Boolean(selected && clicked && noteShown && rejected && !stored);
+  return Boolean(selected && noteShown && puasaDisabled && batalEnabled && noDialog && !stored);
 }
 
 await goRoute('kalender');
 await shiftCalendar('button[aria-label="Bulan sebelumnya"]', 9);
-checks.push(['puasa-terlarang-idul-fitri', await rejectedOnProhibited('2026-03-18', 18)]);
+checks.push(['puasa-terlarang-idul-fitri', await disabledOnProhibited('2026-03-18', 18, 'Idul Fitri')]);
 
 await shiftCalendar('button[aria-label="Bulan berikutnya"]', 2);
-checks.push(['puasa-terlarang-idul-adha', await rejectedOnProhibited('2026-05-25', 25)]);
-let tasyrikRejected = true;
+checks.push(['puasa-terlarang-idul-adha', await disabledOnProhibited('2026-05-25', 25, 'Idul Adha')]);
+let tasyrikDisabled = true;
 for (const [day, iso] of [
   [26, '2026-05-26'],
   [27, '2026-05-27'],
   [28, '2026-05-28']
 ]) {
-  tasyrikRejected = (await rejectedOnProhibited(iso, day)) && tasyrikRejected;
+  tasyrikDisabled = (await disabledOnProhibited(iso, day, 'Hari Tasyrik')) && tasyrikDisabled;
 }
-checks.push(['puasa-terlarang-tasyrik', tasyrikRejected]);
+checks.push(['puasa-terlarang-tasyrik', tasyrikDisabled]);
+
+/* Beranda pada hari terlarang: Idul Fitri, Rabu 18 Maret 2026 (1 Syawal 1447 H). */
+fixedNow = new Date(2026, 2, 18, 10, 0, 0).getTime();
+doc.body.innerHTML = '<div id="boot"></div><div id="app"></div>';
+win.location.hash = '#/beranda';
+new Function(appSource)();
+await wait(900);
+
+const homeApp = doc.getElementById('app');
+const homeText = () => (homeApp.textContent || '').replace(/\s+/g, ' ').trim();
+const homeFind = (label) =>
+  [...homeApp.querySelectorAll('button')].find(
+    (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === label
+  );
+const homePuasaBtn = homeFind('Puasa');
+const homeBatalBtn = homeFind('Batal');
+checks.push([
+  'puasa-beranda-terlarang-idul-fitri',
+  Boolean(homePuasaBtn && homePuasaBtn.disabled && homeBatalBtn && !homeBatalBtn.disabled) &&
+    /puasa hari ini\s*belum dicatat/i.test(homeText()) &&
+    /dilarang berpuasa hari ini:\s*idul fitri/i.test(homeText())
+]);
 
 let failed = 0;
 for (const [name, ok] of checks) {

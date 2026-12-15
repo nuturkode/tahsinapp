@@ -250,7 +250,7 @@ export const tplDashboard = /* html */ `
         type="button"
         class="chip w-full justify-center"
         :class="{ 'chip-active': fasting && fasting.status === 'puasa' }"
-        :disabled="!!fastingSaving"
+        :disabled="!!fastingSaving || !!fastingProhibited"
         @click="saveFastingHome('puasa')"
       >
         {{ fastingSaving === 'puasa' ? 'Menyimpan…' : 'Puasa' }}
@@ -265,6 +265,9 @@ export const tplDashboard = /* html */ `
         {{ fastingSaving === 'batal' ? 'Menyimpan…' : 'Batal' }}
       </button>
     </div>
+    <p v-if="fastingProhibited" class="mt-2 rounded-lg bg-gold-soft px-3 py-2 text-[11px] font-semibold text-[#7a5f0e] dark:bg-[#2a2411] dark:text-gold">
+      Dilarang berpuasa hari ini: {{ fastingProhibited }}.
+    </p>
   </section>
 
   <section class="card px-4 py-4">
@@ -1078,7 +1081,7 @@ export const tplKalender = /* html */ `
               type="button"
               class="chip flex-1 justify-center"
               :class="{ 'chip-active': selectedFasting && selectedFasting.status === 'puasa' }"
-              :disabled="fastingSaving"
+              :disabled="fastingSaving || !!fastingProhibited"
               @click="saveFasting('puasa')"
             >
               {{ fastingSaving ? 'Menyimpan…' : 'Puasa' }}
@@ -1095,6 +1098,9 @@ export const tplKalender = /* html */ `
           </div>
         </div>
       </div>
+      <p v-if="fastingProhibited" class="mt-3 rounded-xl bg-gold-soft px-3 py-2 text-xs font-semibold text-[#7a5f0e] dark:bg-[#2a2411] dark:text-gold">
+        Dilarang berpuasa pada tanggal ini: {{ fastingProhibited }}.
+      </p>
       <p v-if="selectedFasting" class="mt-2 text-[11px] text-muted">
         Tersimpan: {{ fastingLabel(selectedFasting.type) }} · {{ selectedFasting.status === 'puasa' ? 'Berpuasa' : 'Batal' }}
       </p>

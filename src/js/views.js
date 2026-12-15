@@ -25,6 +25,7 @@ import {
   FASTING_TYPES,
   fastingTypeLabel,
   fastingForHijri,
+  fastingProhibitedReason,
   ramadhanMeta,
   CARD_PALETTES,
   countdownTo,
@@ -73,6 +74,7 @@ export const DashboardView = {
     const dhikr = computed(() => state.dhikr || { todayCount: 0, target: 33 });
     const fasting = computed(() => state.fasting || null);
     const fastingSaving = ref('');
+    const fastingProhibited = computed(() => fastingProhibitedReason(today.value.hijri || null));
     const fastingSubtitle = computed(() => {
       const f = fasting.value;
       if (!f) return 'Belum dicatat';
@@ -89,6 +91,7 @@ export const DashboardView = {
 
     async function saveFastingHome(status) {
       if (fastingSaving.value) return;
+      if (status === 'puasa' && fastingProhibited.value) return;
       const date = today.value.date || todayISO();
       const type = (fasting.value && fasting.value.type) || suggestedFastingTypeToday();
       fastingSaving.value = status;
@@ -218,6 +221,7 @@ export const DashboardView = {
       fasting,
       fastingSubtitle,
       fastingSaving,
+      fastingProhibited,
       saveFastingHome,
       next,
       countdown,
@@ -1133,6 +1137,9 @@ export const KalenderView = {
     const fastingSaving = ref(false);
     const selectedFasting = computed(() => (selected.value && fastings.value[selected.value.date]) || null);
     const isFutureSelected = computed(() => Boolean(selected.value && selected.value.date > today));
+    const fastingProhibited = computed(() =>
+      selected.value ? fastingProhibitedReason(selected.value.hijri) : ''
+    );
     const hijriMonthLabel = computed(() => {
       const names = [];
       days.value.forEach((d) => {
@@ -1195,6 +1202,7 @@ export const KalenderView = {
 
     async function saveFasting(status) {
       if (!selected.value || isFutureSelected.value || fastingSaving.value) return;
+      if (status === 'puasa' && fastingProhibited.value) return;
       fastingSaving.value = true;
       try {
         const out = await api('fasting.save', { date: selected.value.date, type: fastingForm.type, status });
@@ -1260,6 +1268,7 @@ export const KalenderView = {
       fastingSaving,
       selectedFasting,
       isFutureSelected,
+      fastingProhibited,
       fastingLabel,
       saveFasting,
       shiftMonth,

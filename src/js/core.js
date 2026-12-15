@@ -849,6 +849,13 @@ export const HIJRI_EVENTS = {
 /** Hari yang dilarang berpuasa (Idul Fitri, Idul Adha, hari Tasyrik). */
 export const HARAM_FASTING = { '10-1': 1, '12-10': 1, '12-11': 1, '12-12': 1, '12-13': 1 };
 
+/** Alasan hari terlarang berpuasa ('' bila tanggal itu boleh berpuasa). */
+export function fastingProhibitedReason(hijri) {
+  if (!hijri) return '';
+  const key = `${hijri.month}-${hijri.day}`;
+  return HARAM_FASTING[key] ? HIJRI_EVENTS[key] || 'hari terlarang' : '';
+}
+
 export function hijriEvent(month, day) {
   return HIJRI_EVENTS[`${month}-${day}`] || '';
 }
