@@ -25,7 +25,20 @@ function api(action, payloadJson) {
     var handler = ROUTES[name];
     if (!handler) throw userError_('UNKNOWN_ACTION', 'Aksi tidak dikenali: ' + name);
 
+    // Aksi yang tidak aman diulang memakai kunci idempotensi dari klien:
+    // kunci yang sama mengembalikan hasil pertama tanpa menjalankan aksi lagi.
+    var idemKey = idempotencyKey_(user, name, payload);
+    if (idemKey) {
+      var replay = idempotencyGet_(idemKey);
+      if (replay) {
+        var msReplay = Date.now() - started;
+        if (msReplay >= AUDIT_SLOW_MS_) audit_(user, name, msReplay, true, 'replay');
+        return envelope_(replay, msReplay);
+      }
+    }
+
     var data = handler(payload, user) || {};
+    if (idemKey) idempotencyRemember_(idemKey, user, name, data);
     var ms = Date.now() - started;
     // Menulis baris audit di setiap request menambah satu tulis sheet yang
     // lambat; cukup catat yang lambat atau gagal. `perf.report` sendiri sudah

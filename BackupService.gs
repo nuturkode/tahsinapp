@@ -18,6 +18,13 @@ var BACKUP_FOLDER_CHILD = 'backup';
 var BACKUP_MAX_ROWS = 50000;
 var BACKUP_MAX_CELL = 50000;
 
+/** Sheet data yang ikut cadangan; cache internal tidak pernah diekspor. */
+function backupSheetNames_() {
+  return Object.keys(SCHEMA).filter(function (name) {
+    return name !== 'Idempotency';
+  });
+}
+
 /** Folder Drive `IbadahKu/backup`; dibuat bila belum ada. */
 function backupFolder_() {
   var parents = DriveApp.getFoldersByName(BACKUP_FOLDER_PARENT);
@@ -69,10 +76,10 @@ function backupWeeklyJob_() {
   return createBackupCopy_();
 }
 
-/** Ekspor seluruh sheet yang dikenal di SCHEMA menjadi satu objek JSON. */
+/** Ekspor seluruh sheet data menjadi satu objek JSON (tanpa cache Idempotency). */
 function exportAllSheets_() {
   var sheets = {};
-  Object.keys(SCHEMA).forEach(function (name) {
+  backupSheetNames_().forEach(function (name) {
     sheets[name] = readTable_(name);
   });
   return {
@@ -118,7 +125,7 @@ function parseBackupPayload_(payload) {
     throw userError_('BAD_BACKUP', 'Isi cadangan tidak lengkap.');
   }
 
-  var known = Object.keys(SCHEMA);
+  var known = backupSheetNames_();
   Object.keys(sheets).forEach(function (name) {
     if (known.indexOf(name) < 0) throw userError_('BAD_BACKUP', 'Sheet tidak dikenal: ' + name + '.');
   });
@@ -184,14 +191,16 @@ function replaceSheet_(name, rows) {
 function importAllSheets_(payload) {
   var parsed = parseBackupPayload_(payload);
   withLock_(function () {
-    Object.keys(SCHEMA).forEach(function (name) {
+    backupSheetNames_().forEach(function (name) {
       replaceSheet_(name, parsed.rows[name]);
     });
+    // Kunci lama tidak boleh ikut berlaku setelah data dipulihkan.
+    replaceSheet_('Idempotency', []);
     TABLE_CACHE_ = {};
   });
   return {
     imported: true,
-    sheets: Object.keys(SCHEMA).length,
+    sheets: backupSheetNames_().length,
     rows: parsed.total
   };
 }

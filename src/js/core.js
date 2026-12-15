@@ -184,12 +184,12 @@ async function callApi(action, payload) {
 /* Simpan yang gagal karena jaringan (sinyal lemah/offline) disimpan dulu di
  * localStorage lalu dikirim ulang berurutan saat koneksi kembali atau aplikasi
  * dibuka lagi. Kesalahan validasi/izin dari server tidak diantrekan.
- * Hanya aksi idempoten yang boleh diantrekan: server menulis ulang data dengan
- * kunci tetap (user|tanggal|jenis) sehingga pengiriman ulang tidak menggandakan
- * data. Aksi yang membuat baris baru (quran.log, hafalan.save, target.create,
- * target.mission.add, family.invite) atau mengubah angka relatif (qadha.adjust,
- * hafalan.review, target.mission.toggle) tidak diantrekan; kegagalannya tampil
- * sebagai pesan galat biasa. */
+ * Dua kelompok aksi bisa diantrekan:
+ * - Aksi upsert yang memang idempoten: server menulis ulang data dengan kunci
+ *   tetap (user|tanggal|jenis).
+ * - Aksi yang tidak aman diulang: klien menambahkan `requestId` unik per aksi,
+ *   dan server menyimpan hasil pertama per kunci sehingga kiriman ulang tidak
+ *   menambah baris atau mengubah angka dua kali. */
 const QUEUE_KEY = 'ibadahku.queue.v1';
 const QUEUE_LIMIT = 50;
 const QUEUEABLE_ACTIONS = [
@@ -198,9 +198,49 @@ const QUEUEABLE_ACTIONS = [
   'sunnah.mark',
   'ramadhan.save',
   'profile.save',
-  'journal.save'
+  'journal.save',
+  'quran.log',
+  'qadha.adjust',
+  'hafalan.save',
+  'hafalan.review',
+  'family.invite',
+  'family.respond',
+  'family.remove',
+  'target.create',
+  'target.mission.toggle',
+  'target.mission.add',
+  'target.remove'
+];
+const IDEMPOTENT_ACTIONS = [
+  'quran.log',
+  'qadha.adjust',
+  'hafalan.save',
+  'hafalan.review',
+  'family.invite',
+  'family.respond',
+  'family.remove',
+  'target.create',
+  'target.mission.toggle',
+  'target.mission.add',
+  'target.remove'
 ];
 let flushing = false;
+
+function newRequestId() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  } catch (err) {
+    /* lanjut ke cadangan */
+  }
+  return 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+
+function withRequestId(action, payload) {
+  const base = payload && typeof payload === 'object' ? payload : {};
+  if (IDEMPOTENT_ACTIONS.indexOf(action) < 0) return base;
+  if (base.requestId) return base;
+  return { ...base, requestId: newRequestId() };
+}
 
 function isNetworkError(err) {
   return Boolean(err && err.code === 'NETWORK');
@@ -299,13 +339,14 @@ export async function api(action, payload = {}) {
   state.loading++;
   const kind = perfKind(action);
   const started = performance.now();
+  const requestPayload = withRequestId(action, payload);
   try {
     let out;
     try {
-      out = await callApi(action, payload);
+      out = await callApi(action, requestPayload);
     } catch (err) {
       if (isQueueable(action) && isNetworkError(err)) {
-        enqueueSave(action, payload);
+        enqueueSave(action, requestPayload);
         throw {
           code: 'QUEUED',
           queued: true,

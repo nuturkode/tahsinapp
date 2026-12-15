@@ -80,14 +80,15 @@ var SCHEMA = {
     'updated_at'
   ],
   PrayerCache: ['cache_key', 'payload_json', 'fetched_at'],
-  AuditLog: ['ts', 'user_id', 'action', 'ms', 'ok', 'err']
+  AuditLog: ['ts', 'user_id', 'action', 'ms', 'ok', 'err'],
+  Idempotency: ['key', 'user_id', 'action', 'result_json', 'created_at']
 };
 
 /**
  * Versi skema. Naikkan angka ini setiap menambah kolom di SCHEMA supaya
  * kolom baru dipasang sekali, bukan dicek ulang di setiap permintaan.
  */
-var SCHEMA_VERSION = '2026-11-14-1';
+var SCHEMA_VERSION = '2026-12-15-2';
 
 /**
  * Cache per eksekusi (satu eksekusi = satu permintaan API). Setiap panggilan
