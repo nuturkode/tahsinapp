@@ -5,8 +5,9 @@
  *   1. total ukuran dist/ melewati batas,
  *   2. ada script atau stylesheet CDN/eksternal di luar daftar yang diizinkan,
  *      baik di HTML (dist/index.html, AppShell.html, ui/*.html) maupun di app.js,
- *   3. ada ikon di luar subset yang ditanam di font, atau font di dist/styles.css
- *      tidak cocok dengan tools/icon-subset.lock.json.
+ *   3. ada ikon di luar subset yang ditanam di font, font ikon di dist/styles.css
+ *      tidak cocok dengan tools/icon-subset.lock.json, atau font teks
+ *      Plus Jakarta Sans tidak cocok dengan assets/plus-jakarta-sans-latin.woff2.
  *
  * Jalankan setelah build: `npm run build` (yang otomatis memanggil `npm run check`).
  */
@@ -21,14 +22,15 @@ const DIST_BUDGET_KB = 350;
 const DIST_BUDGET_BYTES = DIST_BUDGET_KB * 1024;
 
 /* Semua URL eksternal yang boleh muncul di HTML atau app.js.
- * Tambah entri di sini HANYA bila memang disengaja dan sudah diukur dampaknya. */
+ * Tambah entri di sini HANYA bila memang disengaja dan sudah diukur dampaknya.
+ * Vue, font ikon, dan font teks Plus Jakarta Sans (subset Latin) sudah ditanam,
+ * jadi tidak ada lagi entri CDN untuk ketiganya. */
 const ALLOWED_CDN = [
-  /^https:\/\/cdn\.jsdelivr\.net\/npm\/vue@3\/dist\/vue\.global\.prod\.js$/, // Vue 3
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11$/, // dimuat saat dibutuhkan
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/flatpickr@4\/dist\/flatpickr\.min\.(js|css)$/, // dimuat saat dibutuhkan
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/flatpickr@4\/dist\/l10n\/id\.js$/, // locale flatpickr
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/apexcharts@3$/, // dimuat saat dibutuhkan
-  /^https:\/\/fonts\.googleapis\.com\/css2\?family=Plus\+Jakarta\+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap$/, // font teks
+  /^https:\/\/fonts\.googleapis\.com\/css2\?family=Amiri:wght@400;700&display=swap$/, // font Arab Amiri
   /^https:\/\/fonts\.(googleapis|gstatic)\.com\/?$/ // preconnect font
 ];
 
@@ -67,11 +69,18 @@ for (const file of htmlFiles) {
 const js = readFileSync('dist/app.js', 'utf8');
 for (const m of js.matchAll(/https?:\/\/[^"'`\\\s)]+/g)) refs.push({ file: 'dist/app.js', url: m[0] });
 
-const isShareLink = (u) => /^https:\/\/wa\.me\//.test(u); // tautan bagikan, bukan aset
+/* Bukan aset yang diunduh: tautan bagikan, namespace XML/SVG, dan tautan
+ * dokumentasi di pesan error Vue (dibundel, tidak memanggil jaringan). */
+const NON_ASSET = [
+  /^https:\/\/wa\.me\//,
+  /^http:\/\/www\.w3\.org\/(2000\/svg|1998\/Math\/MathML|1999\/xlink)$/,
+  /^https:\/\/vuejs\.org\/error-reference\//
+];
+const isNonAsset = (u) => NON_ASSET.some((re) => re.test(u));
 const external = new Set();
 const offending = new Map();
 for (const { file, url } of refs) {
-  if (isShareLink(url)) continue;
+  if (isNonAsset(url)) continue;
   const clean = url.replace(/[),.;]+$/, '');
   external.add(clean);
   if (!ALLOWED_CDN.some((re) => re.test(clean)) && !offending.has(clean)) offending.set(clean, file);
@@ -129,6 +138,16 @@ if (!b64) {
   } else {
     console.log(`✓ ikon: ${usedIcons.size} ikon di dist/app.js, semuanya di subset (${MATERIAL_ICONS.length} terdaftar); font ${kb(embedded)} KB cocok dengan kunci`);
   }
+}
+
+/* 4. Font teks Plus Jakarta Sans subset Latin tertanam dan sama dengan aset */
+const pjsB64 = readFileSync('assets/plus-jakarta-sans-latin.woff2').toString('base64');
+if (!css.includes("font-family:'Plus Jakarta Sans'") || !css.includes(`base64,${pjsB64}`)) {
+  errors.push(
+    'font teks Plus Jakarta Sans (subset Latin) tidak ada atau berbeda di dist/styles.css — jalankan `npm run build`.'
+  );
+} else {
+  console.log(`✓ font teks: Plus Jakarta Sans subset Latin tertanam (${kb(pjsB64.length * 0.75)} KB woff2)`);
 }
 
 if (errors.length) {

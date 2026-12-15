@@ -31,7 +31,7 @@ const TITLES = {
 };
 
 export const TopBar = {
-  template: tplTopBar,
+  render: tplTopBar,
   setup() {
     const dark = ref(document.documentElement.classList.contains('dark'));
     const title = computed(() => TITLES[state.route] || 'IbadahKu');
@@ -56,14 +56,14 @@ export const TopBar = {
 };
 
 export const BottomNav = {
-  template: tplBottomNav,
+  render: tplBottomNav,
   setup() {
     return { items: NAV_PRIMARY, state, go: navigate };
   }
 };
 
 export const SideNav = {
-  template: tplSideNav,
+  render: tplSideNav,
   setup() {
     return { items: NAV_ALL, state, go: navigate };
   }

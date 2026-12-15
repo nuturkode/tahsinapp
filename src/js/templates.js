@@ -1,6 +1,7 @@
 /**
  * Semua template Vue (satu tempat agar mudah divalidasi oleh tools/check-templates.mjs).
- * Template dikompilasi di browser oleh build global Vue yang memuat compiler.
+ * Template dikompilasi saat build (tools/build-js.mjs) menjadi render function;
+ * browser hanya menjalankan Vue runtime tanpa compiler.
  */
 
 export const tplRoot = /* html */ `

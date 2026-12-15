@@ -1,3 +1,4 @@
+import { createApp } from 'vue';
 import { state, busy, api, applyBootstrap, applyTheme, initRouter, cachedTheme, readSnapshot } from './core.js';
 import { tplRoot } from './templates.js';
 import { TopBar, BottomNav, SideNav } from './components.js';
@@ -15,9 +16,8 @@ import {
 } from './views.js';
 
 function mount() {
-  const { createApp } = window.Vue;
   const app = createApp({
-    template: tplRoot,
+    render: tplRoot,
     setup() {
       return { state, busy };
     }
@@ -43,12 +43,6 @@ function mount() {
 }
 
 (async function main() {
-  if (!window.Vue) {
-    const el = document.getElementById('app') || document.body;
-    el.innerHTML = '<p style="padding:24px;font:14px sans-serif">Vue tidak dapat dimuat. Periksa koneksi ke CDN.</p>';
-    return;
-  }
-
   initRouter();
 
   // Tema diterapkan sebelum render pertama supaya tidak berkedip terang.

@@ -104,15 +104,7 @@ process.on('unhandledRejection', (e) => errors.push('unhandledRejection: ' + ((e
 
 doc.body.innerHTML = '<div id="boot"></div><div id="app"></div>';
 
-/* Build global lebih sulit di-inject ke happy-dom; pakai build Node (sama-sama memuat compiler). */
-const Vue = await import('vue');
-win.Vue = Vue;
-setGlobal('Vue', Vue);
-if (!win.Vue) {
-  console.error('Vue gagal dimuat');
-  process.exit(1);
-}
-
+/* dist/app.js sudah memuat Vue dan template terkompilasi sendiri (tanpa window.Vue). */
 new Function(readFileSync('dist/app.js', 'utf8'))();
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -116,7 +116,7 @@ tests/manual-checklist.md
 ## 4. Desain Frontend
 
 ### 4.1 Prinsip teknis
-- **Vue 3 global build** (`vue.global.prod.js`) + **Composition API**, tanpa build step. Template ditulis di dalam file HTML komponen (`<script type="text/x-template" id="...">`) atau *render function*; **hindari runtime compiler untuk template besar** bila CSP sandbox memblokir `unsafe-eval` → alternatif: `<script type="module">` + `vue.esm-browser.prod.js` juga memakai compiler, jadi **strategi aman = pisahkan template ke `<script type="text/x-template">` dan pakai `app.component('x', { template: '#tpl-x' })`**; uji lebih dulu di deployment percobaan, dan sediakan fallback render function bila muncul error `unsafe-eval`.
+- **Vue 3 + Composition API, dibundel esbuild** (`tools/build-js.mjs` → `dist/app.js`). Vue yang masuk hanya *runtime* (tanpa compiler, ±62 KB) dan tidak diambil dari CDN. Template tetap ditulis di `src/js/templates.js`, lalu dikompilasi saat build oleh `@vue/compiler-dom` menjadi render function dan diekspor dengan nama `tpl*` yang sama; komponen memakainya lewat `render: tplX`. Browser tidak perlu `unsafe-eval`.
 - Router: `vue-router` global build dengan **hash mode** (`#/sholat`) — aman di dalam iframe GAS.
 - State: satu `reactive()` store + `computed`, tanpa Pinia (tidak perlu untuk skala ini).
 - Transport: wrapper `api(action, payload)` → Promise, dengan timeout, retry 1×, loading counter global, dan error→SweetAlert2.
@@ -560,7 +560,7 @@ npm run smoke          # mount + buka semua route di happy-dom, cek error runtim
 npm run dev            # build + server statis di 0.0.0.0:3000
 ```
 
-**Anggaran performa** (`tools/check-budget.mjs`, bagian dari `npm run check` dan `npm run build`): total `dist/` maksimal 350 KB; URL eksternal hanya yang ada di `ALLOWED_CDN` (Vue dari jsdelivr, font Plus Jakarta Sans + Amiri dari Google Fonts, library *lazy* SweetAlert2/flatpickr/ApexCharts); ikon di `dist/app.js` harus ada dalam subset 31 ikon di `tools/icon-subset.mjs`; dan font ikon di `dist/styles.css` harus cocok dengan `tools/icon-subset.lock.json`. Bila salah satu gagal, `npm run build`/`release`/`gas:release` berhenti sebelum push atau deploy. Untuk menambah CDN atau ikon baru dengan sengaja, ubah daftar di `tools/check-budget.mjs` (CDN) atau `tools/icon-subset.mjs` lalu `npm run icons:fetch` (ikon).
+**Anggaran performa** (`tools/check-budget.mjs`, bagian dari `npm run check` dan `npm run build`): total `dist/` maksimal 350 KB (sekarang ±329 KB: `app.js` ±206 KB, `styles.css` ±122 KB, `index.html` ±1,3 KB); URL eksternal hanya yang ada di `ALLOWED_CDN` (font Arab Amiri dari Google Fonts, library *lazy* SweetAlert2/flatpickr/ApexCharts; preconnect Google Fonts). Vue, font ikon Material Symbols, dan font teks Plus Jakarta Sans subset Latin (variabel 400–700, 26,6 KB woff2) sudah ditanam: Vue dibundel di `dist/app.js`, kedua font sebagai data URI di `dist/styles.css` lewat `tools/prepend-font-faces.mjs` (`tools/font-face.mjs`). Ikon di `dist/app.js` harus ada dalam subset 31 ikon di `tools/icon-subset.mjs`; font ikon harus cocok dengan `tools/icon-subset.lock.json`; font teks harus cocok dengan `assets/plus-jakarta-sans-latin.woff2`. Bila salah satu gagal, `npm run build`/`release`/`gas:release` berhenti sebelum push atau deploy. Untuk menambah CDN atau ikon baru dengan sengaja, ubah daftar di `tools/check-budget.mjs` (CDN) atau `tools/icon-subset.mjs` lalu `npm run icons:fetch` (ikon).
 
 ### 14.3.1 Deploy ke Apps Script dengan `clasp`
 
@@ -634,8 +634,9 @@ npx --no-install clasp delete-deployment <DEPLOYMENT_ID>
 
 ### 14.5 Catatan teknis hasil implementasi
 
-- **CSP & compiler Vue**: template disimpan terpusat di `src/js/templates.js` dan dikompilasi browser build Vue. Bila sandbox HtmlService memblokir `unsafe-eval`, gejalanya app kosong tanpa error jelas — jalur mundur: precompile template (mis. `vue/compiler-dom` + render function saat build). **Belum diuji di GAS.**
-- **Ukuran output**: `ui/Styles.html` ±36 KB, `ui/App.html` ±61 KB — jauh di bawah batas, ApexCharts tetap dimuat dari CDN (lazy by route).
+- **CSP & compiler Vue**: template di `src/js/templates.js` sudah dikompilasi saat build (`tools/build-js.mjs`, `@vue/compiler-dom` mode module) menjadi render function, jadi browser tidak mengeksekusi compiler dan tidak butuh `unsafe-eval`. Perubahan template wajib lewat `npm run build` (bukan disunting di `ui/App.html`).
+- **Ukuran output**: `ui/Styles.html` ±122 KB (termasuk font ikon + font teks), `ui/App.html` ±206 KB (Vue runtime + template terkompilasi) — total ±329 KB dari anggaran 350 KB. ApexCharts tetap dimuat dari CDN (lazy by route).
+- **CDN tersisa**: hanya font Arab Amiri (Google Fonts) dan library lazy SweetAlert2/flatpickr/ApexCharts (jsdelivr). Ukur Slow 4G mobile (390×844, CPU 4×, mock) sebelum → sesudah membundel Vue + menanam Plus Jakarta Sans: LCP 1676 → 1544 ms, FCP 1548 → 1388 ms, JS eksekusi 109 → 37 ms, main thread 374 → 249 ms, transfer jaringan ±183 → ±156 KB, jumlah permintaan ±6 → ±4; CLS tetap 0,0038. Satu kali ukur per varian, angka bisa berayun.
 - **`google.script.run` tidak tersedia di preview** sehingga `src/js/core.js` memilih transport otomatis: GAS bila ada, mock (`localStorage`) bila tidak.
 - **Angka & tanggal** memakai `Intl` locale `id-ID`; penyimpanan tanggal selalu `YYYY-MM-DD` string.
 

@@ -50,7 +50,7 @@ import { drawReportCard } from './card.js';
 
 /* ------------------------------------------------------------------ beranda */
 export const DashboardView = {
-  template: tplDashboard,
+  render: tplDashboard,
   setup() {
     const clock = ref(new Date());
     let timer = 0;
@@ -204,7 +204,7 @@ export const DashboardView = {
 
 /* ------------------------------------------------------------------- sholat */
 export const SholatView = {
-  template: tplSholat,
+  render: tplSholat,
   setup() {
     const date = ref(todayISO());
     const dateEl = ref(null);
@@ -403,7 +403,7 @@ export const SholatView = {
 
 /* -------------------------------------------------------------------- quran */
 export const QuranView = {
-  template: tplQuran,
+  render: tplQuran,
   setup() {
     const quran = computed(() => state.quran || { todayPages: 0, target: 4, totalPages: 0, khatamPct: 0 });
     const surahs = ref(SURAHS);
@@ -544,7 +544,7 @@ const DZIKIR_PRESETS = [
 ];
 
 export const DzikirView = {
-  template: tplDzikir,
+  render: tplDzikir,
   setup() {
     const presets = DZIKIR_PRESETS;
     const activeId = ref(presets[0].id);
@@ -588,7 +588,7 @@ export const DzikirView = {
 
 /* ------------------------------------------------------------------ laporan */
 export const LaporanView = {
-  template: tplLaporan,
+  render: tplLaporan,
   setup() {
     const days = ref(30);
     const endDate = ref(todayISO());
@@ -933,7 +933,7 @@ export const LaporanView = {
 
 /* ----------------------------------------------------------------- kalender */
 export const KalenderView = {
-  template: tplKalender,
+  render: tplKalender,
   setup() {
     const today = todayISO();
     const cursor = reactive({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) });
@@ -1039,7 +1039,7 @@ export const KalenderView = {
 
 /* ---------------------------------------------------------------- ramadhan */
 export const RamadhanView = {
-  template: tplRamadhan,
+  render: tplRamadhan,
   setup() {
     const date = ref(todayISO());
     const dateEl = ref(null);
@@ -1196,7 +1196,7 @@ export const RamadhanView = {
 
 /* ---------------------------------------------------------------- keluarga */
 export const KeluargaView = {
-  template: tplKeluarga,
+  render: tplKeluarga,
   setup() {
     const family = ref({ members: [], outgoing: [], incoming: [], maxMembers: 5, myEmail: '' });
     const inviteEmail = ref('');
@@ -1307,7 +1307,7 @@ export const KeluargaView = {
 
 /* ------------------------------------------------------------ target bersama */
 export const TargetView = {
-  template: tplTarget,
+  render: tplTarget,
   setup() {
     const data = ref({ targets: [], members: [], maxTargets: 12, maxMissions: 20 });
     const form = reactive({ title: '', memberId: '', dueDate: '', missions: [''] });
@@ -1462,7 +1462,7 @@ export const TargetView = {
 
 /* --------------------------------------------------------------- pengaturan */
 export const PengaturanView = {
-  template: tplPengaturan,
+  render: tplPengaturan,
   setup() {
     const DEFAULTS = {
       nama: '',

@@ -8,8 +8,9 @@
   <meta name="theme-color" content="#0B3B33" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet" />
-  <!-- Font ikon Material Symbols Rounded ditanam di ./styles.css (tanpa CDN). -->
+  <!-- Hanya font Arab Amiri yang diambil dari CDN. Font ikon Material Symbols
+       dan font teks Plus Jakarta Sans (subset Latin) ditanam di ./styles.css. -->
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -17,9 +18,9 @@
   <div id="boot" class="grid min-h-screen place-items-center text-brand">
     <p class="animate-pulse text-sm font-medium">Memuat IbadahKu…</p>
   </div>
-  <!-- SweetAlert2, flatpickr, dan ApexCharts dimuat sesuai kebutuhan oleh
+  <!-- Vue, AppShell, dan komponen lain sudah dibundel di ./app.js (tanpa CDN).
+       SweetAlert2, flatpickr, dan ApexCharts dimuat sesuai kebutuhan oleh
        ./app.js (core.js), bukan saat halaman dibuka. -->
-  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

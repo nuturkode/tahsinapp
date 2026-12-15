@@ -2,8 +2,9 @@
  * Core IbadahKu — state global, transport (Apps Script / mock), util tanggal,
  * router hash, tema, dan helper UI (SweetAlert2, flatpickr, ApexCharts).
  */
-const Vue = window.Vue;
-export const { reactive, ref, computed, watch, onMounted, onUnmounted, nextTick, h } = Vue;
+import { reactive, ref, computed, watch, onMounted, onUnmounted, nextTick, h } from 'vue';
+
+export { reactive, ref, computed, watch, onMounted, onUnmounted, nextTick, h };
 
 /* ------------------------------------------------------------------ state */
 export const state = reactive({
