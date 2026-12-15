@@ -20,6 +20,7 @@ export const state = reactive({
   sunnah: {},
   qadha: [],
   fasting: null,
+  fastingWeek: { from: '', to: '', days: 0 },
   hafalan: { items: [], dueCount: 0, total: 0 },
   stats: null,
   cities: [],
@@ -103,6 +104,7 @@ export function applyBootstrap(data, persist = false) {
   state.sunnah = data.sunnah || state.sunnah;
   state.qadha = data.qadha || state.qadha;
   state.fasting = data.fasting || null;
+  state.fastingWeek = data.fastingWeek || state.fastingWeek || { from: '', to: '', days: 0 };
   state.hafalan = data.hafalan || state.hafalan;
   state.stats = data.stats || state.stats;
   state.demo = Boolean(data.demo);

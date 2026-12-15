@@ -324,8 +324,29 @@ function fastingEntry_(user, date) {
   return null;
 }
 
-function fastingSummary_(user, from, to) {
-  var summary = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0 };
+function fastingWeekStart_(iso) {
+  var weekday = parseISO_(iso).getDay();
+  var offset = (weekday + 6) % 7;
+  return addDaysISO_(iso, -offset);
+}
+
+function fastingWeek_(user, date) {
+  var from = fastingWeekStart_(date || todayISO_());
+  var to = addDaysISO_(from, 6);
+  var days = 0;
+  readTable_('FastingLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var d = String(row.date);
+    if (d < from || d > to) return;
+    if (String(row.status || '') !== 'puasa') return;
+    days++;
+  });
+  return { from: from, to: to, days: days };
+}
+
+function fastingSummary_(user, from, to, target) {
+  var weeklyTarget = Math.max(0, Math.min(7, Math.round(Number(target) || 0)));
+  var summary = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0, target: weeklyTarget, weeks: 0, weeksAchieved: 0 };
   var byDate = {};
   readTable_('FastingLog').forEach(function (row) {
     if (String(row.user_id) !== user.id) return;
@@ -351,6 +372,19 @@ function fastingSummary_(user, from, to) {
     summary.streak++;
     cursor = addDaysISO_(cursor, -1);
     if (summary.streak > 3650) break;
+  }
+
+  if (weeklyTarget > 0) {
+    var buckets = {};
+    for (var day = from; day <= to; day = addDaysISO_(day, 1)) {
+      var weekKey = fastingWeekStart_(day);
+      if (buckets[weekKey] === undefined) buckets[weekKey] = 0;
+      if (byDate[day] && byDate[day].status === 'puasa') buckets[weekKey]++;
+    }
+    Object.keys(buckets).forEach(function (key) {
+      summary.weeks++;
+      if (buckets[key] >= weeklyTarget) summary.weeksAchieved++;
+    });
   }
   return summary;
 }
@@ -405,7 +439,7 @@ function saveFasting_(user, profile, payload) {
     }
   });
 
-  return { date: date, entry: { date: date, type: type, status: status } };
+  return { date: date, entry: { date: date, type: type, status: status }, week: fastingWeek_(user, todayISO_()) };
 }
 
 function hijriMonth_(year, month) {

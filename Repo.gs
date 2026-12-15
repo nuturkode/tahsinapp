@@ -22,7 +22,8 @@ var SCHEMA = {
     'card_show_name',
     'last_surah',
     'last_ayah',
-    'last_read_at'
+    'last_read_at',
+    'fasting_target'
   ],
   PrayerLog: ['log_id', 'user_id', 'date', 'prayer', 'status', 'note', 'updated_at'],
   SunnahLog: ['log_id', 'user_id', 'date', 'type', 'count', 'updated_at'],
@@ -91,7 +92,7 @@ var SCHEMA = {
  * Versi skema. Naikkan angka ini setiap menambah kolom di SCHEMA supaya
  * kolom baru dipasang sekali, bukan dicek ulang di setiap permintaan.
  */
-var SCHEMA_VERSION = '2026-12-15-3';
+var SCHEMA_VERSION = '2026-12-15-4';
 
 /**
  * Cache per eksekusi (satu eksekusi = satu permintaan API). Setiap panggilan

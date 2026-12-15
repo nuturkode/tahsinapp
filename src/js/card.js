@@ -101,7 +101,7 @@ export function drawReportCard(canvas, report, profile = {}) {
     ctx.fillText('kepatuhan sholat', cx, cy + 68);
     ctx.textAlign = 'left';
 
-    const fasting = report.fasting || { puasa: 0, batal: 0, streak: 0, types: {} };
+    const fasting = report.fasting || { puasa: 0, batal: 0, streak: 0, types: {}, target: 0, weeks: 0, weeksAchieved: 0 };
     const stats = [
       ['Sholat tercatat', `${report.prayers.done}/${report.prayers.total}`],
       ['Jamaah', String(report.prayers.jamaah)],
@@ -114,6 +114,10 @@ export function drawReportCard(canvas, report, profile = {}) {
       ['Streak puasa', `${fasting.streak || 0} hari`],
       ['Surat dihafal', String(report.hafalan.total)]
     ];
+    if (fasting.target > 0) {
+      stats.push(['Target puasa', `${fasting.target} hari/mgg`]);
+      stats.push(['Capaian target', `${fasting.weeksAchieved || 0}/${fasting.weeks || 0} mgg`]);
+    }
     const colWidth = (W - pad * 2) / 3;
     stats.forEach((item, i) => {
       const x = pad + (i % 3) * colWidth;

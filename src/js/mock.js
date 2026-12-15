@@ -85,6 +85,7 @@ function defaultProfile() {
     hijriAdj: 0,
     targetTilawah: 4,
     targetDzikir: 33,
+    fastingTarget: 0,
     theme: 'light',
     notifChannel: 'calendar',
     lastRead: null
@@ -446,6 +447,23 @@ function computeStreak(marks) {
   return streak;
 }
 
+function weekStartISO(iso) {
+  const weekday = parseISO(iso).getDay();
+  return addDaysISO(iso, -(weekday + 6) % 7);
+}
+
+function fastingWeek(db, date) {
+  const from = weekStartISO(date || todayISO());
+  const to = addDaysISO(from, 6);
+  let days = 0;
+  const rows = db.fastings || {};
+  Object.keys(rows).forEach((d) => {
+    if (d < from || d > to) return;
+    if (String((rows[d] && rows[d].status) || '') === 'puasa') days++;
+  });
+  return { from, to, days };
+}
+
 function quranSummary(db, profile) {
   const today = todayISO();
   const logs = db.quran || [];
@@ -622,7 +640,7 @@ function monthlyReport(db, profile, year, month) {
 
   const hafalan = hafalanList(db);
 
-  const fasting = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0 };
+  const fasting = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0, target: 0, weeks: 0, weeksAchieved: 0 };
   const fastingByDate = db.fastings || {};
   Object.keys(fastingByDate).forEach((date) => {
     if (date < from || date > to) return;
@@ -648,6 +666,20 @@ function monthlyReport(db, profile, year, month) {
     fasting.streak++;
     fastingCursor = addDaysISO(fastingCursor, -1);
     if (fasting.streak > 3650) break;
+  }
+  const weeklyTarget = Math.max(0, Math.min(7, Math.round(Number(profile.fastingTarget) || 0)));
+  fasting.target = weeklyTarget;
+  if (weeklyTarget > 0) {
+    const buckets = {};
+    for (let day = from; day <= to; day = addDaysISO(day, 1)) {
+      const key = weekStartISO(day);
+      if (buckets[key] === undefined) buckets[key] = 0;
+      const row = fastingByDate[day];
+      if (row && String(row.status || '') === 'puasa') buckets[key]++;
+    }
+    const keys = Object.keys(buckets);
+    fasting.weeks = keys.length;
+    fasting.weeksAchieved = keys.filter((key) => buckets[key] >= weeklyTarget).length;
   }
 
   let ramadhan = null;
@@ -848,6 +880,7 @@ export async function mockApi(action, payload = {}) {
         sunnah: sunnahCounts(db, today),
         qadha: qadhaList(db),
         fasting: fastingToday(db, today),
+        fastingWeek: fastingWeek(db, today),
         hafalan: hafalanList(db),
         stats: statsSummary(db, profile, 30)
       };
@@ -1201,10 +1234,15 @@ export async function mockApi(action, payload = {}) {
       db.fastings = db.fastings || {};
       db.fastings[date] = entry;
       save(db);
-      return { date, entry };
+      return { date, entry, week: fastingWeek(db, today) };
     }
     case 'profile.save': {
-      Object.assign(db.profile, payload || {});
+      const patch = { ...(payload || {}) };
+      if (patch.fastingTarget !== undefined) {
+        const n = Math.round(Number(patch.fastingTarget));
+        patch.fastingTarget = Number.isFinite(n) ? Math.max(0, Math.min(7, n)) : 0;
+      }
+      Object.assign(db.profile, patch);
       if (payload.cityId) {
         const city = CITIES.find((c) => c.id === String(payload.cityId));
         if (city) db.profile.cityName = city.name;

@@ -42,6 +42,7 @@ function familyProfileFor_(userId) {
     hijri_adj: 0,
     target_tilawah: 4,
     target_dzikir: 33,
+    fasting_target: 0,
     theme: 'light',
     notif_channel: 'calendar'
   };

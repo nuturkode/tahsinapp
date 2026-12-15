@@ -134,6 +134,42 @@ export const DashboardView = {
       if (!f) return 'Belum dicatat';
       return `${f.status === 'puasa' ? 'Berpuasa' : 'Batal puasa'} · ${fastingTypeLabel(f.type)}`;
     });
+    const fastingTargetSaving = ref(false);
+    const fastingTarget = computed(() => {
+      const value = Math.round(Number(profile.value.fastingTarget) || 0);
+      return Math.max(0, Math.min(7, value));
+    });
+    const fastingWeek = computed(() => state.fastingWeek || { from: '', to: '', days: 0 });
+    const fastingWeekDays = computed(() => Number(fastingWeek.value.days) || 0);
+    const fastingTargetPct = computed(() =>
+      fastingTarget.value > 0 ? Math.min(100, Math.round((fastingWeekDays.value / fastingTarget.value) * 100)) : 0
+    );
+    const fastingWeekRangeLabel = computed(() => {
+      const week = fastingWeek.value;
+      if (!week.from || !week.to) return 'Minggu berjalan';
+      return `${fmtDateShort(week.from)} – ${fmtDateShort(week.to)}`;
+    });
+    const fastingTargetStatus = computed(() => {
+      if (!fastingTarget.value) return '';
+      const left = Math.max(0, fastingTarget.value - fastingWeekDays.value);
+      return left === 0 ? 'Target tercapai' : `Kurang ${left} hari`;
+    });
+
+    async function setFastingTarget(value) {
+      if (fastingTargetSaving.value) return;
+      const next = Math.max(0, Math.min(7, Math.round(Number(value) || 0)));
+      if (next === fastingTarget.value) return;
+      fastingTargetSaving.value = true;
+      try {
+        const out = await api('profile.save', { fastingTarget: next });
+        if (out && out.profile) state.profile = out.profile;
+        toast(next ? `Target puasa ${next} hari/minggu` : 'Target puasa dihapus');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        fastingTargetSaving.value = false;
+      }
+    }
 
     function suggestedFastingTypeToday() {
       const date = today.value.date || todayISO();
@@ -155,6 +191,7 @@ export const DashboardView = {
         const out = await api('fasting.save', { date, type, status });
         const entry = (out && out.entry) || { date, type, status };
         state.fasting = entry;
+        if (out && out.week) state.fastingWeek = out.week;
         offer =
           status === 'puasa' &&
           entry.type === 'qadha' &&
@@ -283,6 +320,13 @@ export const DashboardView = {
       fastingSubtitle,
       fastingSaving,
       fastingProhibited,
+      fastingTarget,
+      fastingTargetSaving,
+      fastingWeekDays,
+      fastingWeekRangeLabel,
+      fastingTargetPct,
+      fastingTargetStatus,
+      setFastingTarget,
       saveFastingHome,
       next,
       countdown,
@@ -921,6 +965,9 @@ export const LaporanView = {
         `Dzikir: ${r.dhikr.total}×`,
         `Puasa: ${r.fasting ? `${r.fasting.puasa} hari${r.fasting.batal ? ` · ${r.fasting.batal} batal` : ''}` : '0 hari'}`,
         `Streak puasa: ${(r.fasting && r.fasting.streak) || 0} hari`,
+        ...(r.fasting && r.fasting.target
+          ? [`Target puasa: ${r.fasting.target} hari/minggu · capaian ${r.fasting.weeksAchieved}/${r.fasting.weeks} minggu`]
+          : []),
         ...(fastingTypeSummary.value ? [`Jenis puasa: ${fastingTypeSummary.value}`] : []),
         `Streak sholat: ${r.streak} hari`
       ];
@@ -1283,6 +1330,7 @@ export const KalenderView = {
         const entry = (out && out.entry) || { date, type: fastingForm.type, status };
         data.value = { ...data.value, fastings: { ...(data.value.fastings || {}), [entry.date]: entry } };
         if (entry.date === today) state.fasting = entry;
+        if (out && out.week) state.fastingWeek = out.week;
         offer =
           status === 'puasa' &&
           entry.type === 'qadha' &&

@@ -270,6 +270,36 @@ export const tplDashboard = /* html */ `
     </p>
   </section>
 
+  <section class="card px-4 py-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h2 class="text-sm font-bold">Target puasa mingguan</h2>
+        <p class="text-[11px] text-muted">Minggu ini · {{ fastingWeekRangeLabel }}</p>
+      </div>
+      <select
+        id="fasting-target"
+        class="input !min-h-9 !w-auto !py-1 !text-xs"
+        aria-label="Target puasa mingguan"
+        :value="fastingTarget"
+        :disabled="fastingTargetSaving"
+        @change="setFastingTarget($event.target.value)"
+      >
+        <option :value="0">Tanpa target</option>
+        <option v-for="n in 7" :key="n" :value="n">{{ n }} hari/minggu</option>
+      </select>
+    </div>
+    <template v-if="fastingTarget > 0">
+      <div class="mt-3 flex items-end justify-between gap-2">
+        <p class="stat-value">{{ fastingWeekDays }}<span class="ml-1 text-xs font-semibold text-muted">/ {{ fastingTarget }} hari</span></p>
+        <span class="chip" :class="{ 'chip-active': fastingWeekDays >= fastingTarget }">{{ fastingTargetStatus }}</span>
+      </div>
+      <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-soft dark:bg-[#103328]">
+        <div class="h-full rounded-full bg-brand transition-all duration-500" :style="{ width: fastingTargetPct + '%' }"></div>
+      </div>
+    </template>
+    <p v-else class="mt-2 text-[11px] text-muted">Pilih target untuk melihat progres puasa minggu ini.</p>
+  </section>
+
   <section class="card px-4 py-4">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-sm font-bold">Amalan 14 hari</h2>
@@ -907,6 +937,8 @@ export const tplLaporan = /* html */ `
           <li class="flex justify-between"><span class="text-muted">Dzikir</span><span class="font-semibold">{{ report.dhikr.total }}×</span></li>
           <li v-if="report.fasting" class="flex justify-between"><span class="text-muted">Puasa harian</span><span class="font-semibold">{{ report.fasting.puasa }} hari{{ report.fasting.batal ? ' · ' + report.fasting.batal + ' batal' : '' }}</span></li>
           <li v-if="report.fasting" class="flex justify-between"><span class="text-muted">Streak puasa</span><span class="font-semibold">{{ report.fasting.streak || 0 }} hari</span></li>
+          <li v-if="report.fasting && report.fasting.target" class="flex justify-between"><span class="text-muted">Target puasa</span><span class="font-semibold">{{ report.fasting.target }} hari/minggu</span></li>
+          <li v-if="report.fasting && report.fasting.target" class="flex justify-between"><span class="text-muted">Capaian target</span><span class="font-semibold">{{ report.fasting.weeksAchieved }}/{{ report.fasting.weeks }} minggu</span></li>
           <li v-if="report.weakest" class="flex justify-between"><span class="text-muted">Paling sering terlewat</span><span class="font-semibold">{{ report.weakest }}</span></li>
         </ul>
         <div v-if="report.fasting && fastingTypeRows.length" class="rounded-xl border border-line px-3 py-2 text-xs dark:border-[#174438]">
@@ -936,6 +968,8 @@ export const tplLaporan = /* html */ `
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Dzikir</td><td style="text-align:right">{{ report.dhikr.total }}×</td></tr>
           <tr v-if="report.fasting"><td style="padding:4px 0;border-bottom:1px solid #ddd">Puasa harian</td><td style="text-align:right">{{ report.fasting.puasa }} hari<span v-if="report.fasting.batal"> · {{ report.fasting.batal }} batal</span></td></tr>
           <tr v-if="report.fasting"><td style="padding:4px 0;border-bottom:1px solid #ddd">Streak puasa</td><td style="text-align:right">{{ report.fasting.streak || 0 }} hari</td></tr>
+          <tr v-if="report.fasting && report.fasting.target"><td style="padding:4px 0;border-bottom:1px solid #ddd">Target puasa mingguan</td><td style="text-align:right">{{ report.fasting.target }} hari/minggu</td></tr>
+          <tr v-if="report.fasting && report.fasting.target"><td style="padding:4px 0;border-bottom:1px solid #ddd">Capaian target puasa</td><td style="text-align:right">{{ report.fasting.weeksAchieved }}/{{ report.fasting.weeks }} minggu</td></tr>
           <tr v-if="report.fasting && fastingTypeRows.length"><td style="padding:4px 0;border-bottom:1px solid #ddd">Jenis puasa</td><td style="text-align:right">{{ fastingTypeSummary }}</td></tr>
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Streak sholat</td><td style="text-align:right">{{ report.streak }} hari</td></tr>
           <tr v-if="report.ramadhan"><td style="padding:4px 0;border-bottom:1px solid #ddd">Rekap Ramadhan</td><td style="text-align:right">{{ report.ramadhan.tarawihDays }} hari tarawih · {{ report.ramadhan.tadarusPages }} hlm tadarus</td></tr>

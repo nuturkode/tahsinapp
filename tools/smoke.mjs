@@ -483,6 +483,50 @@ checks.push([
     /puasa sunnah lain\s*1\s*hari/i.test(text())
 ]);
 
+/* Target puasa mingguan: atur di Beranda, progres minggu ini, dan capaian di Laporan. */
+await goRoute('beranda', 500);
+const targetSelect = app.querySelector('#fasting-target');
+const targetAwal = targetSelect ? targetSelect.value : '';
+const profilAwal = Number((demoDb().profile || {}).fastingTarget) || 0;
+checks.push([
+  'target-puasa-beranda-awal',
+  Boolean(targetSelect) && targetAwal === '0' && profilAwal === 0 &&
+    /target puasa mingguan/i.test(text()) &&
+    /pilih target/i.test(text())
+]);
+if (targetSelect) {
+  targetSelect.value = '2';
+  targetSelect.dispatchEvent(new win.Event('change', { bubbles: true }));
+}
+await wait(700);
+checks.push([
+  'target-puasa-beranda-progres',
+  Number((demoDb().profile || {}).fastingTarget) === 2 &&
+    /2\s*\/\s*2\s*hari/i.test(text()) &&
+    /target tercapai/i.test(text()) &&
+    /14 des\s*[–-]\s*20 des/i.test(text())
+]);
+clickButton('Batal');
+await wait(500);
+checks.push([
+  'target-puasa-progres-batal',
+  /1\s*\/\s*2\s*hari/i.test(text()) && /kurang 1 hari/i.test(text())
+]);
+clickButton('Puasa');
+await wait(700);
+checks.push([
+  'target-puasa-progres-pulih',
+  /2\s*\/\s*2\s*hari/i.test(text()) && /target tercapai/i.test(text())
+]);
+
+await goRoute('laporan', 900);
+checks.push([
+  'target-puasa-laporan',
+  /target puasa\s*2 hari\/minggu/i.test(text()) &&
+    /capaian target\s*2\/3 minggu/i.test(text()) &&
+    /target puasa mingguan\s*2 hari\/minggu/i.test(text())
+]);
+
 await goRoute('kalender');
 await shiftCalendar('button[aria-label="Bulan sebelumnya"]', 9);
 checks.push(['puasa-terlarang-idul-fitri', await disabledOnProhibited('2026-03-18', 18, 'Idul Fitri')]);

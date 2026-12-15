@@ -98,6 +98,7 @@ var ROUTES = {
       sunnah: sunnahCounts_(user, today),
       qadha: qadhaList_(user),
       fasting: fastingEntry_(user, today),
+      fastingWeek: fastingWeek_(user, today),
       hafalan: hafalanList_(user),
       stats: stats
     };
