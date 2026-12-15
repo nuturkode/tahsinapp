@@ -64,6 +64,9 @@ const calendar = {
 const sandbox = {
   console,
   Date: FakeDate,
+  today: '2026-12-14',
+  mailLog: [],
+  tables: {},
   plan: { total: 0, done: 0, remaining: 0, percent: 0 },
   HARAM_FASTING_DAYS: {
     '10-1': 'Idul Fitri',
@@ -84,7 +87,10 @@ const sandbox = {
     '2026-12-21': { month: 7, day: 20 },
   },
   todayISO_() {
-    return '2026-12-14';
+    return sandbox.today;
+  },
+  readTable_(name) {
+    return sandbox.tables[name] || [];
   },
   hijriFromISO_(iso) {
     return sandbox.hijriMap[iso] || { month: 7, day: 20 };
@@ -107,11 +113,14 @@ const sandbox = {
   ramadhanQadha_() {
     return sandbox.plan;
   },
-  daySchedule_() {
+  daySchedule_(cityId) {
+    if (cityId === 'boom') throw new Error('boom');
     return null;
   },
   MailApp: {
-    sendEmail() {},
+    sendEmail(to, subject, body) {
+      sandbox.mailLog.push({ to: to, subject: subject, body: body });
+    },
   },
   CalendarApp: {
     newReminder() {
@@ -190,10 +199,126 @@ sandbox.syncCalendar_(row);
 check('duplikat: 21 Des tinggal 1 event', eventsForDate('2026-12-21').length === 1);
 check('duplikat: judul benar', eventsForDate('2026-12-21')[0]?.title === 'Besok: Puasa Senin/Kamis');
 
+// Email pengingat puasa hari ini.
+sandbox.today = '2026-12-14';
+sandbox.plan = { total: 0, done: 0, remaining: 0, percent: 0 };
+sandbox.mailLog.length = 0;
+const emailRow = { user_id: 'u1', nama: 'Uji', hijri_adj: 0, notif_channel: 'email' };
+check('email: terkirim saat hari anjuran', sandbox.sendFastingEmail_(emailRow, 'uji@example.com') === true);
+check('email: satu email terkirim', sandbox.mailLog.length === 1);
+const mail = sandbox.mailLog[0] || {};
+check('email: penerima benar', mail.to === 'uji@example.com');
+check('email: subjek benar', mail.subject === 'Pengingat puasa hari ini — IbadahKu');
+check(
+  'email: isi memuat sapaan, tanggal, anjuran & ajakan catat',
+  /^Assalamualaikum Uji,/.test(mail.body || '') &&
+    /2026-12-14/.test(mail.body || '') &&
+    /• Puasa Senin\/Kamis/.test(mail.body || '') &&
+    /Catat puasa Anda di IbadahKu setelah berbuka\./.test(mail.body || '')
+);
+
+sandbox.plan = { total: 7, done: 0, remaining: 7, percent: 0 };
+sandbox.mailLog.length = 0;
+check('email qadha: terkirim', sandbox.sendFastingEmail_({ ...emailRow, nama: 'Aqila' }, 'q@example.com') === true);
+const qmail = sandbox.mailLog[0] || {};
+check(
+  'email qadha: memuat judul qadha, sisa & sunnah bertepatan',
+  /^Assalamualaikum Aqila,/.test(qmail.body || '') &&
+    /• Puasa qadha Ramadhan/.test(qmail.body || '') &&
+    /Sisa qadha Ramadhan: 7 dari 7 hari\./.test(qmail.body || '') &&
+    /Bertepatan: Puasa Senin\/Kamis\./.test(qmail.body || '')
+);
+
+sandbox.plan = { total: 0, done: 0, remaining: 0, percent: 0 };
+sandbox.mailLog.length = 0;
+check('email: alamat kosong dilewati', sandbox.sendFastingEmail_(emailRow, '') === false);
+check('email: alamat kosong tidak mengirim', sandbox.mailLog.length === 0);
+sandbox.today = '2026-12-16';
+check('email: hari tanpa anjuran dilewati', sandbox.sendFastingEmail_(emailRow, 'uji@example.com') === false);
+check('email: hari tanpa anjuran tidak mengirim', sandbox.mailLog.length === 0);
+
+const saved1512 = sandbox.hijriMap['2026-12-15'];
+sandbox.hijriMap['2026-12-15'] = { month: 9, day: 13 };
+sandbox.today = '2026-12-15';
+check('email: bulan Ramadhan dilewati', sandbox.sendFastingEmail_(emailRow, 'uji@example.com') === false);
+sandbox.hijriMap['2026-12-15'] = { month: 12, day: 10 };
+check('email: hari terlarang dilewati', sandbox.sendFastingEmail_(emailRow, 'uji@example.com') === false);
+check('email: kasus dilewati tidak mengirim', sandbox.mailLog.length === 0);
+sandbox.hijriMap['2026-12-15'] = saved1512;
+
+// Routing channel di dailyCalendarJob_.
+sandbox.today = '2026-12-14';
+sandbox.plan = { total: 0, done: 0, remaining: 0, percent: 0 };
+
+store.events.length = 0;
+sandbox.mailLog.length = 0;
+sandbox.tables = {
+  Profiles: [{ user_id: 'ucal', nama: 'Kalender', notif_channel: 'calendar', hijri_adj: 0 }],
+  Users: [{ user_id: 'ucal', email: 'cal@example.com' }],
+};
+sandbox.dailyCalendarJob_();
+check('routing calendar: membuat event pengingat', fastingEvents().length === 3);
+check('routing calendar: tidak mengirim email', sandbox.mailLog.length === 0);
+
+store.events.length = 0;
+sandbox.mailLog.length = 0;
+sandbox.tables = {
+  Profiles: [{ user_id: 'uemail', nama: 'Email', notif_channel: 'email', hijri_adj: 0 }],
+  Users: [{ user_id: 'uemail', email: 'mail@example.com' }],
+};
+sandbox.dailyCalendarJob_();
+check(
+  'routing email: mengirim 1 email ke pemilik profil',
+  sandbox.mailLog.length === 1 && sandbox.mailLog[0].to === 'mail@example.com'
+);
+check('routing email: tidak membuat event kalender', store.events.length === 0);
+
+store.events.length = 0;
+sandbox.mailLog.length = 0;
+sandbox.tables = {
+  Profiles: [{ user_id: 'unone', nama: 'Senyap', notif_channel: 'none', hijri_adj: 0 }],
+  Users: [{ user_id: 'unone', email: 'none@example.com' }],
+};
+sandbox.dailyCalendarJob_();
+check(
+  'routing none: tanpa event & tanpa email',
+  store.events.length === 0 && sandbox.mailLog.length === 0
+);
+
+store.events.length = 0;
+sandbox.mailLog.length = 0;
+sandbox.tables = {
+  Profiles: [{ user_id: 'udef', nama: 'Bawaan', hijri_adj: 0 }],
+  Users: [{ user_id: 'udef', email: 'def@example.com' }],
+};
+sandbox.dailyCalendarJob_();
+check(
+  'routing bawaan: channel kosong memakai kalender',
+  fastingEvents().length === 3 && sandbox.mailLog.length === 0
+);
+
+store.events.length = 0;
+sandbox.mailLog.length = 0;
+sandbox.tables = {
+  Profiles: [
+    { user_id: 'uboom', nama: 'Gagal', notif_channel: 'calendar', city_id: 'boom', hijri_adj: 0 },
+    { user_id: 'uemail', nama: 'Email', notif_channel: 'email', hijri_adj: 0 },
+  ],
+  Users: [
+    { user_id: 'uboom', email: 'boom@example.com' },
+    { user_id: 'uemail', email: 'mail@example.com' },
+  ],
+};
+sandbox.dailyCalendarJob_();
+check(
+  'isolasi: pengguna gagal tidak menghentikan email pengguna lain',
+  sandbox.mailLog.length === 1 && sandbox.mailLog[0].to === 'mail@example.com'
+);
+
 for (const [name, ok] of checks) console.log((ok ? '✓' : '✗') + ' ' + name);
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
-  console.error(`${failed.length}/${checks.length} cek pengingat puasa gagal`);
+  console.error(`${failed.length}/${checks.length} cek pengingat puasa & email gagal`);
   process.exit(1);
 }
-console.log(`${checks.length}/${checks.length} cek pengingat puasa lolos`);
+console.log(`${checks.length}/${checks.length} cek pengingat puasa & email lolos`);
