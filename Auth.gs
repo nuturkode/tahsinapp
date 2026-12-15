@@ -63,7 +63,8 @@ function defaultProfile_(user) {
     ramadhan_qadha_total: 0,
     khatam_target: '',
     khatam_start: '',
-    khatam_base_pages: 0
+    khatam_base_pages: 0,
+    quran_weekly_target: 0
   };
 }
 
@@ -89,6 +90,7 @@ function profileDto_(row) {
     fastingTarget: Math.max(0, Math.min(7, Math.round(Number(row.fasting_target) || 0))),
     ramadhanQadhaTotal: Math.max(0, Math.min(999, Math.round(Number(row.ramadhan_qadha_total) || 0))),
     khatamTarget: String(row.khatam_target || ''),
+    quranWeeklyTarget: Math.max(0, Math.min(420, Math.round(Number(row.quran_weekly_target) || 0))),
     theme: row.theme === 'dark' ? 'dark' : 'light',
     notifChannel: row.notif_channel || 'calendar',
     cardPalette: row.card_palette || 'emerald',
@@ -122,6 +124,9 @@ function saveProfile_(user, patch) {
   if (patch.targetTilawah !== undefined) changes.target_tilawah = clamp_(patch.targetTilawah, 1, 60, 4);
   if (patch.targetDzikir !== undefined) changes.target_dzikir = clamp_(patch.targetDzikir, 1, 999, 33);
   if (patch.fastingTarget !== undefined) changes.fasting_target = Math.round(clamp_(patch.fastingTarget, 0, 7, 0));
+  if (patch.quranWeeklyTarget !== undefined) {
+    changes.quran_weekly_target = Math.round(clamp_(patch.quranWeeklyTarget, 0, 420, 0));
+  }
   if (patch.ramadhanQadhaTotal !== undefined) {
     changes.ramadhan_qadha_total = Math.round(clamp_(patch.ramadhanQadhaTotal, 0, 999, 0));
   }

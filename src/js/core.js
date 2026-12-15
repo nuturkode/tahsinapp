@@ -16,6 +16,7 @@ export const state = reactive({
   marks: {},
   streak: 0,
   quran: null,
+  quranWeek: { from: '', to: '', pages: 0 },
   dhikr: null,
   sunnah: {},
   qadha: [],
@@ -101,6 +102,7 @@ export function applyBootstrap(data, persist = false) {
   state.marks = data.marks || {};
   state.streak = Number(data.streak) || 0;
   state.quran = data.quran || state.quran;
+  state.quranWeek = data.quranWeek || state.quranWeek || { from: '', to: '', pages: 0 };
   state.dhikr = data.dhikr || state.dhikr;
   state.sunnah = data.sunnah || state.sunnah;
   state.qadha = data.qadha || state.qadha;

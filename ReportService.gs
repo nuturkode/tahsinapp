@@ -174,6 +174,7 @@ function monthlyReport_(user, profile, year, month) {
   var hafalan = hafalanList_(user);
   var fasting = fastingSummary_(user, from, to, Number(profile.fasting_target) || 0);
   fasting.qadhaRamadhan = ramadhanQadha_(user, profile);
+  var quranWeekly = quranWeeklySummary_(user, from, to, Number(profile.quran_weekly_target) || 0);
 
   var ramadhan = null;
   readTable_('RamadhanLog').forEach(function (row) {
@@ -233,7 +234,13 @@ function monthlyReport_(user, profile, year, month) {
       miss: miss
     },
     perPrayer: perPrayer,
-    quran: { pages: quranPages, days: Object.keys(quranDates).length },
+    quran: {
+      pages: quranPages,
+      days: Object.keys(quranDates).length,
+      target: quranWeekly.target,
+      weeks: quranWeekly.weeks,
+      weeksAchieved: quranWeekly.weeksAchieved
+    },
     dhikr: { total: dhikrTotal },
     fasting: fasting,
     sunnah: sunnahTotals,

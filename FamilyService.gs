@@ -47,6 +47,7 @@ function familyProfileFor_(userId) {
     khatam_target: '',
     khatam_start: '',
     khatam_base_pages: 0,
+    quran_weekly_target: 0,
     theme: 'light',
     notif_channel: 'calendar'
   };

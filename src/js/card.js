@@ -149,6 +149,9 @@ export function drawReportCard(canvas, report, profile = {}) {
       );
     const qadhaPlan = fasting.qadhaRamadhan || { total: 0, done: 0, remaining: 0, percent: 0 };
     const fastingLineParts = [];
+    if (report.quran && report.quran.target > 0) {
+      fastingLineParts.push(`Tilawah ${report.quran.target} hlm/mgg · capaian ${report.quran.weeksAchieved || 0}/${report.quran.weeks || 0} mgg`);
+    }
     if (Number(qadhaPlan.total) > 0) {
       fastingLineParts.push(`Qadha Ramadhan ${qadhaPlan.done}/${qadhaPlan.total} hari`);
     }

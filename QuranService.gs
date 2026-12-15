@@ -201,6 +201,47 @@ function khatamPlan_(profile, totalPages) {
   };
 }
 
+function quranWeekStart_(iso) {
+  var weekday = parseISO_(iso).getDay();
+  return addDaysISO_(iso, -((weekday + 6) % 7));
+}
+
+function quranWeek_(user, date) {
+  var from = quranWeekStart_(date || todayISO_());
+  var to = addDaysISO_(from, 6);
+  var pages = 0;
+  readTable_('QuranLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var d = String(row.date);
+    if (d < from || d > to) return;
+    pages += Number(row.pages) || 0;
+  });
+  return { from: from, to: to, pages: pages };
+}
+
+function quranWeeklySummary_(user, from, to, target) {
+  var weeklyTarget = Math.max(0, Math.min(420, Math.round(Number(target) || 0)));
+  var summary = { target: weeklyTarget, weeks: 0, weeksAchieved: 0 };
+  if (!weeklyTarget) return summary;
+  var pagesByDate = {};
+  readTable_('QuranLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var d = String(row.date);
+    pagesByDate[d] = (pagesByDate[d] || 0) + (Number(row.pages) || 0);
+  });
+  var buckets = {};
+  for (var day = from; day <= to; day = addDaysISO_(day, 1)) {
+    var key = quranWeekStart_(day);
+    if (buckets[key] === undefined) buckets[key] = 0;
+    if (pagesByDate[day]) buckets[key] += pagesByDate[day];
+  }
+  Object.keys(buckets).forEach(function (key) {
+    summary.weeks++;
+    if (buckets[key] >= weeklyTarget) summary.weeksAchieved++;
+  });
+  return summary;
+}
+
 function quranSummary_(user, profile) {
   var today = todayISO_();
   var todayPages = 0;

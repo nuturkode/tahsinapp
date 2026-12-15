@@ -87,6 +87,7 @@ function defaultProfile() {
     targetDzikir: 33,
     fastingTarget: 0,
     ramadhanQadhaTotal: 0,
+    quranWeeklyTarget: 0,
     theme: 'light',
     notifChannel: 'calendar',
     lastRead: null
@@ -427,6 +428,7 @@ function load() {
   raw.profile.lastRead = raw.profile.lastRead || null;
   const ramadhanQadhaTotal = Math.round(Number(raw.profile.ramadhanQadhaTotal) || 0);
   raw.profile.ramadhanQadhaTotal = Math.max(0, Math.min(999, Number.isFinite(ramadhanQadhaTotal) ? ramadhanQadhaTotal : 0));
+  raw.profile.quranWeeklyTarget = Math.max(0, Math.min(420, Math.round(Number(raw.profile.quranWeeklyTarget) || 0)));
   raw.profile.khatamTarget = raw.profile.khatamTarget || '';
   raw.profile.khatamStart = raw.profile.khatamStart || '';
   raw.profile.khatamBasePages = Number(raw.profile.khatamBasePages) || 0;
@@ -506,6 +508,36 @@ function khatamPlan(profile, totalPages) {
   const ahead = Math.max(0, read - expected);
   const status = !remaining ? 'selesai' : rawLeft <= 0 ? 'terlambat' : behind ? 'tertinggal' : ahead ? 'didepan' : 'sesuai';
   return { targetDate: target, daysLeft, remaining, dailyPages, behind, ahead, status };
+}
+
+function quranWeek(db, date) {
+  const from = weekStartISO(date || todayISO());
+  const to = addDaysISO(from, 6);
+  let pages = 0;
+  (db.quran || []).forEach((log) => {
+    if (log.date >= from && log.date <= to) pages += Number(log.pages) || 0;
+  });
+  return { from, to, pages };
+}
+
+function quranWeeklySummary(db, from, to, target) {
+  const weeklyTarget = Math.max(0, Math.min(420, Math.round(Number(target) || 0)));
+  const summary = { target: weeklyTarget, weeks: 0, weeksAchieved: 0 };
+  if (!weeklyTarget) return summary;
+  const pagesByDate = {};
+  (db.quran || []).forEach((log) => {
+    pagesByDate[log.date] = (pagesByDate[log.date] || 0) + (Number(log.pages) || 0);
+  });
+  const buckets = {};
+  for (let day = from; day <= to; day = addDaysISO(day, 1)) {
+    const key = weekStartISO(day);
+    if (buckets[key] === undefined) buckets[key] = 0;
+    if (pagesByDate[day]) buckets[key] += pagesByDate[day];
+  }
+  const keys = Object.keys(buckets);
+  summary.weeks = keys.length;
+  summary.weeksAchieved = keys.filter((key) => buckets[key] >= weeklyTarget).length;
+  return summary;
 }
 
 function quranSummary(db, profile) {
@@ -725,6 +757,7 @@ function monthlyReport(db, profile, year, month) {
     quranByDate[log.date] = true;
   });
   quranDays = Object.keys(quranByDate).length;
+  const quranWeekly = quranWeeklySummary(db, from, to, profile.quranWeeklyTarget);
 
   let dhikrTotal = 0;
   Object.keys(db.dhikr || {}).forEach((date) => {
@@ -840,7 +873,13 @@ function monthlyReport(db, profile, year, month) {
       miss
     },
     perPrayer,
-    quran: { pages: quranPages, days: quranDays },
+    quran: {
+      pages: quranPages,
+      days: quranDays,
+      target: quranWeekly.target,
+      weeks: quranWeekly.weeks,
+      weeksAchieved: quranWeekly.weeksAchieved
+    },
     dhikr: { total: dhikrTotal },
     fasting,
     sunnah,
@@ -990,6 +1029,7 @@ export async function mockApi(action, payload = {}) {
         marks: db.marks[today] || {},
         streak: computeStreak(db.marks),
         quran: quranSummary(db, profile),
+        quranWeek: quranWeek(db, today),
         dhikr: dhikrSummary(db, profile),
         sunnah: sunnahCounts(db, today),
         qadha: qadhaList(db),
@@ -1031,7 +1071,7 @@ export async function mockApi(action, payload = {}) {
       };
       db.quran.push(log);
       save(db);
-      return { log, summary: quranSummary(db, profile) };
+      return { log, summary: quranSummary(db, profile), week: quranWeek(db, today) };
     }
     case 'quran.logs':
       return { logs: (db.quran || []).slice(-12).reverse() };
@@ -1375,6 +1415,10 @@ export async function mockApi(action, payload = {}) {
       if (patch.ramadhanQadhaTotal !== undefined) {
         const n = Math.round(Number(patch.ramadhanQadhaTotal));
         patch.ramadhanQadhaTotal = Number.isFinite(n) ? Math.max(0, Math.min(999, n)) : 0;
+      }
+      if (patch.quranWeeklyTarget !== undefined) {
+        const n = Math.round(Number(patch.quranWeeklyTarget));
+        patch.quranWeeklyTarget = Number.isFinite(n) ? Math.max(0, Math.min(420, n)) : 0;
       }
       if (patch.khatamTarget !== undefined) {
         const value = String(patch.khatamTarget || '');

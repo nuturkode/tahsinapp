@@ -321,6 +321,7 @@ export const DashboardView = {
       try {
         const out = await api('quran.log', { ...form });
         state.quran = out.summary;
+        if (out.week) state.quranWeek = out.week;
         modal.value = '';
         toast('Tilawah tercatat');
       } catch (err) {
@@ -647,6 +648,34 @@ export const QuranView = {
     const todayPct = computed(() =>
       Math.min(100, Math.round(((quran.value.todayPages || 0) / Math.max(1, quran.value.target || 1)) * 100))
     );
+    const quranWeek = computed(() => state.quranWeek || { from: '', to: '', pages: 0 });
+    const quranWeeklyTarget = computed(() => {
+      const value = Math.round(Number(state.profile && state.profile.quranWeeklyTarget) || 0);
+      return Math.max(0, Math.min(420, value));
+    });
+    const quranWeeklySaving = ref(false);
+    const quranWeeklyOptions = [7, 14, 21, 28, 35, 42, 70, 140];
+    const quranWeekRangeLabel = computed(() => {
+      const week = quranWeek.value;
+      if (!week.from || !week.to) return 'Minggu berjalan';
+      return `${fmtDateShort(week.from)} – ${fmtDateShort(week.to)}`;
+    });
+
+    async function setQuranWeeklyTarget(value) {
+      if (quranWeeklySaving.value) return;
+      const next = Math.max(0, Math.min(420, Math.round(Number(value) || 0)));
+      if (next === quranWeeklyTarget.value) return;
+      quranWeeklySaving.value = true;
+      try {
+        const out = await api('profile.save', { quranWeeklyTarget: next });
+        if (out && out.profile) state.profile = out.profile;
+        toast(next ? `Target tilawah ${next} halaman/minggu` : 'Target tilawah mingguan dihapus');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        quranWeeklySaving.value = false;
+      }
+    }
 
     const khatamTarget = ref((quran.value.khatam && quran.value.khatam.targetDate) || '');
 
@@ -767,6 +796,7 @@ export const QuranView = {
       try {
         const out = await api('quran.log', { ...form });
         state.quran = out.summary;
+        if (out.week) state.quranWeek = out.week;
         logs.value = [out.log, ...logs.value].slice(0, 12);
         form.ayahFrom = 1;
         form.ayahTo = 0;
@@ -830,6 +860,12 @@ export const QuranView = {
       form,
       todayPct,
       save,
+      quranWeek,
+      quranWeeklyTarget,
+      quranWeeklySaving,
+      quranWeeklyOptions,
+      quranWeekRangeLabel,
+      setQuranWeeklyTarget,
       khatamNote,
       khatamTarget,
       saveKhatam,
@@ -1123,6 +1159,9 @@ export const LaporanView = {
         `Kepatuhan sholat: ${r.prayers.percent}% (${r.prayers.done}/${r.prayers.total})`,
         `Jamaah ${r.prayers.jamaah} · Tepat ${r.prayers.tepat} · Qadha ${r.prayers.qadha} · Belum ${r.prayers.miss}`,
         `Tilawah: ${r.quran.pages} halaman`,
+        ...(r.quran.target
+          ? [`Target tilawah: ${r.quran.target} hlm/minggu · capaian ${r.quran.weeksAchieved}/${r.quran.weeks} minggu`]
+          : []),
         `Dzikir: ${r.dhikr.total}×`,
         `Puasa: ${r.fasting ? `${r.fasting.puasa} hari${r.fasting.batal ? ` · ${r.fasting.batal} batal` : ''}` : '0 hari'}`,
         `Streak puasa: ${(r.fasting && r.fasting.streak) || 0} hari`,
