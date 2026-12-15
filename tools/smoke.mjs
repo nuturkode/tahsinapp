@@ -81,7 +81,13 @@ setGlobal('getComputedStyle', win.getComputedStyle.bind(win));
 setGlobal('requestAnimationFrame', (cb) => setTimeout(() => cb(Date.now()), 0));
 
 /* stub library eksternal yang hanya butuh DOM asli */
-win.Swal = { fire: async () => ({ isConfirmed: false }) };
+const swalCalls = [];
+win.Swal = {
+  fire: async (opts) => {
+    swalCalls.push(opts || {});
+    return { isConfirmed: false };
+  }
+};
 win.flatpickr = () => ({ destroy() {}, setDate() {} });
 win.ApexCharts = class {
   constructor(el, options) {
@@ -263,6 +269,63 @@ checks.push(['puasa-catat-batal', clickedBatal && /tersimpan:\s*puasa sunnah lai
 
 await goRoute('laporan', 900);
 checks.push(['puasa-laporan-batal', /puasa harian\s*0 hari\s*·\s*1 batal/i.test(text())]);
+
+/* Hari terlarang: Idul Fitri 18 Mar 2026, Idul Adha 25 Mei 2026, Tasyrik 26–28 Mei 2026. */
+async function shiftCalendar(selector, times) {
+  for (let i = 0; i < times; i++) {
+    const btn = app.querySelector(selector);
+    if (!btn) return false;
+    btn.click();
+    await wait(260);
+  }
+  return true;
+}
+
+function clickCalendarDay(day) {
+  const btn = [...app.querySelectorAll('button')].find((b) => {
+    const spans = b.querySelectorAll('span');
+    return (
+      spans.length >= 3 &&
+      spans[0].classList.contains('text-xs') &&
+      spans[0].textContent.trim() === String(day)
+    );
+  });
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+
+async function rejectedOnProhibited(dateISO, day) {
+  const beforeCalls = swalCalls.length;
+  const selected = clickCalendarDay(day);
+  await wait(80);
+  const noteShown = /dilarang berpuasa pada hari ini/i.test(text());
+  const clicked = clickButton('Puasa');
+  await wait(350);
+  const newCalls = swalCalls.slice(beforeCalls);
+  const rejected = newCalls.some(
+    (call) => call && call.icon === 'error' && /dilarang berpuasa/i.test(String(call.text || ''))
+  );
+  const db = JSON.parse(win.localStorage.getItem('ibadahku:demo:v1') || '{}');
+  const stored = Boolean(db.fastings && Object.prototype.hasOwnProperty.call(db.fastings, dateISO));
+  return Boolean(selected && clicked && noteShown && rejected && !stored);
+}
+
+await goRoute('kalender');
+await shiftCalendar('button[aria-label="Bulan sebelumnya"]', 9);
+checks.push(['puasa-terlarang-idul-fitri', await rejectedOnProhibited('2026-03-18', 18)]);
+
+await shiftCalendar('button[aria-label="Bulan berikutnya"]', 2);
+checks.push(['puasa-terlarang-idul-adha', await rejectedOnProhibited('2026-05-25', 25)]);
+let tasyrikRejected = true;
+for (const [day, iso] of [
+  [26, '2026-05-26'],
+  [27, '2026-05-27'],
+  [28, '2026-05-28']
+]) {
+  tasyrikRejected = (await rejectedOnProhibited(iso, day)) && tasyrikRejected;
+}
+checks.push(['puasa-terlarang-tasyrik', tasyrikRejected]);
 
 let failed = 0;
 for (const [name, ok] of checks) {
