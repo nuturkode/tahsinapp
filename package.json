@@ -21,7 +21,8 @@
     "gas:push": "npm run release && clasp push -f",
     "gas:status": "clasp status",
     "gas:open": "clasp open",
-    "gas:deploy": "clasp deploy -d IbadahKu"
+    "gas:verify": "node tools/gas-release.mjs verify",
+    "gas:release": "node tools/gas-release.mjs release"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",

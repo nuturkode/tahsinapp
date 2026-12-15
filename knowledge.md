@@ -597,16 +597,25 @@ npm run gas:status         # daftar file yang akan dikirim, tanpa mengirim
 
 Pilih fungsi `setup` → **Run** → izinkan scope yang diminta. Jalankan sebagai **pemilik akun** sebelum URL dibagikan, agar spreadsheet database berada di Drive Anda (dengan `executeAs: USER_ACCESSING`, pengunjung pertama yang menjalankan `db_()` akan membuat database di Drive-nya sendiri). Fungsi ini membuat spreadsheet **“IbadahKu Database”** berisi seluruh sheet (`Users`, `Profiles`, `PrayerLog`, … `Targets`, `TargetMissions`) dan menyimpan `SPREADSHEET_ID` di **User Properties**, yaitu satu nilai per akun, sehingga setiap pengguna punya spreadsheet sendiri di Drive-nya dan dua akun tidak saling menimpa ID. Bila ID lama masih tersimpan di Script Properties (versi sebelum perbaikan ini), ID itu dimigrasikan otomatis ke akun yang memang punya akses lalu dihapus dari Script Properties; akun lain membuat spreadsheet sendiri. Opsional: `setupTriggers` untuk pengingat Google Calendar + laporan email, `removeTriggers` untuk mencabutnya.
 
-**5. Deploy web app**
+**5. Deployment produksi — hanya satu**
+
+ID deployment produksi tersimpan di `deployment.json`; URL `/exec`-nya itulah yang dipakai iframe di `index.html`.
 
 ```bash
-npm run gas:deploy         # = clasp deploy -d IbadahKu, mencetak URL /exec
-npm run gas:open           # buka editor Apps Script
+npm run gas:verify           # periksa & cetak URL produksi, cek index.html cocok (tanpa mengubah)
+npm run gas:release [catatan]  # rilis penuh: build + push + versi baru + perbarui deployment produksi
+npm run gas:open             # buka editor Apps Script
 ```
 
-Atau dari editor: **Deploy → New deployment → Web app**, *Execute as*: **User accessing the web app**, *Who has access*: **Anyone** (harus login Google agar `Session.getActiveUser().getEmail()` terbaca dan data terpisah per akun). Ini sama dengan `appsscript.json`: `executeAs: USER_ACCESSING`, `access: ANYONE`, dan `doGet` memakai `XFrameOptionsMode.ALLOWALL` sehingga bisa di-iframe oleh `index.html`.
+Saat pertama menyiapkan proyek, buat satu deployment dari editor: **Deploy → New deployment → Web app**, *Execute as*: **User accessing the web app**, *Who has access*: **Anyone** (harus login Google agar `Session.getActiveUser().getEmail()` terbaca dan data terpisah per akun; ini sama dengan `appsscript.json`: `executeAs: USER_ACCESSING`, `access: ANYONE`, dan `doGet` memakai `XFrameOptionsMode.ALLOWALL` sehingga bisa di-iframe oleh `index.html`). Lalu salin ID deployment itu ke `deployment.json`.
 
-**Update berikutnya:** `npm run gas:push` → editor → **Deploy → Manage deployments → Edit → Version: New version** (atau `npm run gas:deploy` untuk deployment baru), supaya URL `/exec` yang sama ikut memakai kode terbaru.
+Jangan pakai `clasp deploy` untuk pembaruan: perintah itu membuat deployment baru dengan URL baru. `npm run gas:release` selalu memperbarui deployment di `deployment.json` di tempat, jadi URL `/exec` tidak berubah. Deployment `@HEAD` (tanpa nomor versi) hanya untuk uji coba dan tidak boleh dibagikan.
+
+`npm run gas:verify` gagal bila `index.html` menunjuk deployment lain, bila produksi belum memakai versi terbaru, atau bila ada deployment lain selain produksi dan `@HEAD`. Hapus deployment sisa dengan:
+
+```bash
+npx --no-install clasp delete-deployment <DEPLOYMENT_ID>
+```
 
 > Catatan: `npm run gas:login` tidak bisa diselesaikan dari lingkungan cloud tanpa browser. Login harus dijalankan di komputer Anda (atau lewat `clasp login --no-localhost` lalu tempel kode verifikasi langsung di terminal, bukan di chat).
 
