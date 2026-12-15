@@ -237,6 +237,18 @@ function ensureSheets_() {
   TABLE_CACHE_ = {};
 }
 
+/**
+ * Google Sheets otomatis mengubah teks tanggal `YYYY-MM-DD` menjadi Date
+ * (tengah malam waktu proyek). Kembalikan Date tengah malam ke `YYYY-MM-DD`
+ * agar perbandingan tanggal di layanan tetap cocok; Date dengan jam tetap
+ * dikembalikan sebagai ISO seperti sebelumnya.
+ */
+function cellValue_(value) {
+  if (!(value instanceof Date)) return value;
+  var clock = Utilities.formatDate(value, APP.tz, 'HH:mm:ss');
+  return clock === '00:00:00' ? isoOf_(value) : value.toISOString();
+}
+
 function readTable_(name) {
   if (TABLE_CACHE_[name]) return TABLE_CACHE_[name];
 
@@ -254,7 +266,7 @@ function readTable_(name) {
     var empty = true;
     for (var c = 0; c < headers.length; c++) {
       var value = values[i][c];
-      row[headers[c]] = value instanceof Date ? value.toISOString() : value;
+      row[headers[c]] = cellValue_(value);
       if (value !== '' && value !== null) empty = false;
     }
     if (!empty) rows.push(row);
@@ -275,8 +287,8 @@ function appendRow_(name, obj) {
 
 /** Perbandingan nilai sel: Date, boolean (TRUE/FALSE), dan angka disamakan. */
 function sameCellValue_(current, next) {
-  var left = current instanceof Date ? current.toISOString() : current;
-  var right = next instanceof Date ? next.toISOString() : next;
+  var left = cellValue_(current);
+  var right = cellValue_(next);
   return String(left === null || left === undefined ? '' : left) === String(right === null || right === undefined ? '' : right);
 }
 
