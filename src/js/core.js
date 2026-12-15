@@ -19,6 +19,7 @@ export const state = reactive({
   dhikr: null,
   sunnah: {},
   qadha: [],
+  fasting: null,
   hafalan: { items: [], dueCount: 0, total: 0 },
   stats: null,
   cities: [],
@@ -101,6 +102,7 @@ export function applyBootstrap(data, persist = false) {
   state.dhikr = data.dhikr || state.dhikr;
   state.sunnah = data.sunnah || state.sunnah;
   state.qadha = data.qadha || state.qadha;
+  state.fasting = data.fasting || null;
   state.hafalan = data.hafalan || state.hafalan;
   state.stats = data.stats || state.stats;
   state.demo = Boolean(data.demo);
@@ -819,6 +821,11 @@ export const FASTING_TYPES = [
   { key: 'qadha', label: 'Qadha' },
   { key: 'sunnah', label: 'Puasa sunnah lain' }
 ];
+
+export function fastingTypeLabel(type) {
+  const found = FASTING_TYPES.find((item) => item.key === type);
+  return found ? found.label : 'Puasa';
+}
 
 /** Jarak ulang murojaah (hari) — bertingkat seperti pengulangan berjarak. */
 export const HAFALAN_INTERVALS = [1, 3, 7, 14, 30];

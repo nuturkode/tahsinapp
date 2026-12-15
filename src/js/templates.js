@@ -231,6 +231,24 @@ export const tplDashboard = /* html */ `
     </div>
   </div>
 
+  <button
+    type="button"
+    class="card flex w-full items-center gap-3 px-4 py-3 text-left transition hover:border-brand/40"
+    @click="go('kalender')"
+  >
+    <span
+      class="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+      :class="fasting && fasting.status === 'puasa' ? 'bg-brand text-white' : (fasting && fasting.status === 'batal' ? 'bg-gold-soft text-[#8a6d10] dark:bg-[#2a2411] dark:text-gold' : 'bg-brand-soft text-brand dark:bg-[#103328] dark:text-[#7fdcc4]')"
+    >
+      <span class="material-symbols-rounded">{{ fasting ? (fasting.status === 'puasa' ? 'check_circle' : 'close') : 'wb_twilight' }}</span>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate text-sm font-semibold">Puasa hari ini</span>
+      <span class="block truncate text-[11px] text-muted">{{ fastingSubtitle }}</span>
+    </span>
+    <span class="material-symbols-rounded !text-[18px] text-muted">chevron_right</span>
+  </button>
+
   <section class="card px-4 py-4">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-sm font-bold">Amalan 14 hari</h2>
@@ -866,6 +884,8 @@ export const tplLaporan = /* html */ `
           <li class="flex justify-between"><span class="text-muted">Tidak tercatat</span><span class="font-semibold">{{ report.prayers.miss }}</span></li>
           <li class="flex justify-between"><span class="text-muted">Tilawah</span><span class="font-semibold">{{ report.quran.pages }} halaman</span></li>
           <li class="flex justify-between"><span class="text-muted">Dzikir</span><span class="font-semibold">{{ report.dhikr.total }}×</span></li>
+          <li v-if="report.fasting" class="flex justify-between"><span class="text-muted">Puasa harian</span><span class="font-semibold">{{ report.fasting.puasa }} hari{{ report.fasting.batal ? ' · ' + report.fasting.batal + ' batal' : '' }}</span></li>
+          <li v-if="report.fasting && fastingTypeSummary" class="flex justify-between gap-2"><span class="text-muted">Jenis puasa</span><span class="text-right font-semibold">{{ fastingTypeSummary }}</span></li>
           <li v-if="report.weakest" class="flex justify-between"><span class="text-muted">Paling sering terlewat</span><span class="font-semibold">{{ report.weakest }}</span></li>
         </ul>
       </div>
@@ -885,6 +905,7 @@ export const tplLaporan = /* html */ `
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Jamaah / Tepat / Qadha</td><td style="text-align:right">{{ report.prayers.jamaah }} / {{ report.prayers.tepat }} / {{ report.prayers.qadha }}</td></tr>
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Tilawah</td><td style="text-align:right">{{ report.quran.pages }} halaman</td></tr>
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Dzikir</td><td style="text-align:right">{{ report.dhikr.total }}×</td></tr>
+          <tr v-if="report.fasting"><td style="padding:4px 0;border-bottom:1px solid #ddd">Puasa harian</td><td style="text-align:right">{{ report.fasting.puasa }} hari<span v-if="report.fasting.batal"> · {{ report.fasting.batal }} batal</span><span v-if="fastingTypeSummary"> ({{ fastingTypeSummary }})</span></td></tr>
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Streak</td><td style="text-align:right">{{ report.streak }} hari</td></tr>
           <tr v-if="report.ramadhan"><td style="padding:4px 0;border-bottom:1px solid #ddd">Rekap Ramadhan</td><td style="text-align:right">{{ report.ramadhan.tarawihDays }} hari tarawih · {{ report.ramadhan.tadarusPages }} hlm tadarus</td></tr>
         </tbody>

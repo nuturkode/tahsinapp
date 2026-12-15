@@ -23,6 +23,7 @@ import {
   SURAHS,
   SUNNAH_TYPES,
   FASTING_TYPES,
+  fastingTypeLabel,
   ramadhanMeta,
   CARD_PALETTES,
   countdownTo,
@@ -69,6 +70,12 @@ export const DashboardView = {
     const stats = computed(() => state.stats || { heatmap: [] });
     const quran = computed(() => state.quran || { todayPages: 0, target: 4 });
     const dhikr = computed(() => state.dhikr || { todayCount: 0, target: 33 });
+    const fasting = computed(() => state.fasting || null);
+    const fastingSubtitle = computed(() => {
+      const f = fasting.value;
+      if (!f) return 'Belum dicatat · ketuk untuk mencatat';
+      return `${f.status === 'puasa' ? 'Berpuasa' : 'Batal puasa'} · ${fastingTypeLabel(f.type)}`;
+    });
     const next = computed(() => nextPrayer(today.value.schedule, clock.value));
     const countdown = computed(() => formatCountdown(next.value.secondsLeft));
     const quranPct = computed(() =>
@@ -181,6 +188,8 @@ export const DashboardView = {
       stats,
       quran,
       dhikr,
+      fasting,
+      fastingSubtitle,
       next,
       countdown,
       quranPct,
@@ -770,6 +779,15 @@ export const LaporanView = {
       }
     }
 
+    const fastingTypeSummary = computed(() => {
+      const types = (report.value && report.value.fasting && report.value.fasting.types) || {};
+      return Object.keys(types)
+        .filter((key) => Number(types[key]) > 0)
+        .sort((a, b) => Number(types[b]) - Number(types[a]) || a.localeCompare(b))
+        .map((key) => `${fastingTypeLabel(key)} ${types[key]}`)
+        .join(' · ');
+    });
+
     async function setStyle(patch) {
       Object.assign(cardStyle, patch);
       if (state.profile) {
@@ -800,6 +818,7 @@ export const LaporanView = {
         `Jamaah ${r.prayers.jamaah} · Tepat ${r.prayers.tepat} · Qadha ${r.prayers.qadha} · Belum ${r.prayers.miss}`,
         `Tilawah: ${r.quran.pages} halaman`,
         `Dzikir: ${r.dhikr.total}×`,
+        `Puasa: ${r.fasting ? `${r.fasting.puasa} hari${r.fasting.batal ? ` · ${r.fasting.batal} batal` : ''}` : '0 hari'}`,
         `Streak: ${r.streak} hari`
       ];
       if (r.ramadhan) {
@@ -1051,6 +1070,7 @@ export const LaporanView = {
       cardEl,
       report,
       reportLoading,
+      fastingTypeSummary,
       downloadCard,
       shareCard,
       copyReport,
@@ -1151,6 +1171,7 @@ export const KalenderView = {
         const out = await api('fasting.save', { date: selected.value.date, type: fastingForm.type, status });
         const entry = (out && out.entry) || { date: selected.value.date, type: fastingForm.type, status };
         data.value = { ...data.value, fastings: { ...(data.value.fastings || {}), [entry.date]: entry } };
+        if (entry.date === today) state.fasting = entry;
         toast(status === 'puasa' ? 'Puasa tercatat' : 'Puasa ditandai batal');
       } catch (err) {
         alertError(err);

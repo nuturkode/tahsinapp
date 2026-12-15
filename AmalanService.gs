@@ -310,6 +310,41 @@ function fastingMonth_(user, year, month) {
   return map;
 }
 
+function fastingEntry_(user, date) {
+  var rows = readTable_('FastingLog');
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (String(row.user_id) !== user.id || String(row.date) !== date) continue;
+    var status = String(row.status || '');
+    if (FASTING_STATUSES.indexOf(status) < 0) continue;
+    var type = String(row.type || 'sunnah');
+    if (!fastingTypeKnown_(type)) type = 'sunnah';
+    return { date: date, type: type, status: status };
+  }
+  return null;
+}
+
+function fastingSummary_(user, from, to) {
+  var summary = { puasa: 0, batal: 0, total: 0, types: {} };
+  readTable_('FastingLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    var date = String(row.date);
+    if (date < from || date > to) return;
+    var status = String(row.status || '');
+    if (FASTING_STATUSES.indexOf(status) < 0) return;
+    var type = String(row.type || 'sunnah');
+    if (!fastingTypeKnown_(type)) type = 'sunnah';
+    summary.total++;
+    if (status === 'puasa') {
+      summary.puasa++;
+      summary.types[type] = (summary.types[type] || 0) + 1;
+    } else {
+      summary.batal++;
+    }
+  });
+  return summary;
+}
+
 function saveFasting_(user, profile, payload) {
   var date = payload.date ? String(payload.date) : todayISO_();
   if (!isValidISODate_(date)) throw userError_('BAD_DATE', 'Tanggal tidak valid.');

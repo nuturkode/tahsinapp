@@ -508,6 +508,12 @@ function statsSummary(db, profile, days = 30, end = todayISO()) {
   };
 }
 
+function fastingToday(db, date) {
+  const row = db.fastings && db.fastings[date];
+  if (!row) return null;
+  return { date, type: row.type || 'sunnah', status: row.status };
+}
+
 function sunnahCounts(db, date) {
   const raw = db.sunnah[date] || {};
   const out = {};
@@ -616,6 +622,23 @@ function monthlyReport(db, profile, year, month) {
 
   const hafalan = hafalanList(db);
 
+  const fasting = { puasa: 0, batal: 0, total: 0, types: {} };
+  Object.keys(db.fastings || {}).forEach((date) => {
+    if (date < from || date > to) return;
+    const row = db.fastings[date];
+    if (!row) return;
+    const status = String(row.status || '');
+    if (!['puasa', 'batal'].includes(status)) return;
+    const type = FASTING_TYPES.some((item) => item.key === row.type) ? row.type : 'sunnah';
+    fasting.total++;
+    if (status === 'puasa') {
+      fasting.puasa++;
+      fasting.types[type] = (fasting.types[type] || 0) + 1;
+    } else {
+      fasting.batal++;
+    }
+  });
+
   let ramadhan = null;
   Object.keys(db.ramadhan || {}).forEach((date) => {
     if (date < from || date > to) return;
@@ -662,6 +685,7 @@ function monthlyReport(db, profile, year, month) {
     perPrayer,
     quran: { pages: quranPages, days: quranDays },
     dhikr: { total: dhikrTotal },
+    fasting,
     sunnah,
     hafalan: { total: hafalan.total, dueCount: hafalan.dueCount },
     streak: computeStreak(db.marks),
@@ -812,6 +836,7 @@ export async function mockApi(action, payload = {}) {
         dhikr: dhikrSummary(db, profile),
         sunnah: sunnahCounts(db, today),
         qadha: qadhaList(db),
+        fasting: fastingToday(db, today),
         hafalan: hafalanList(db),
         stats: statsSummary(db, profile, 30)
       };

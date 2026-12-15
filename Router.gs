@@ -97,6 +97,7 @@ var ROUTES = {
       dhikr: dhikrSummary_(user, profile),
       sunnah: sunnahCounts_(user, today),
       qadha: qadhaList_(user),
+      fasting: fastingEntry_(user, today),
       hafalan: hafalanList_(user),
       stats: stats
     };

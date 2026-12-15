@@ -101,6 +101,7 @@ export function drawReportCard(canvas, report, profile = {}) {
     ctx.fillText('kepatuhan sholat', cx, cy + 68);
     ctx.textAlign = 'left';
 
+    const fasting = report.fasting || { puasa: 0, batal: 0 };
     const stats = [
       ['Sholat tercatat', `${report.prayers.done}/${report.prayers.total}`],
       ['Jamaah', String(report.prayers.jamaah)],
@@ -108,18 +109,19 @@ export function drawReportCard(canvas, report, profile = {}) {
       ['Qadha', String(report.prayers.qadha)],
       ['Tilawah', `${report.quran.pages} hlm`],
       ['Dzikir', `${report.dhikr.total}×`],
+      ['Puasa', `${fasting.puasa} hari${fasting.batal ? ` · ${fasting.batal} batal` : ''}`],
       ['Streak', `${report.streak} hari`],
       ['Surat dihafal', String(report.hafalan.total)]
     ];
-    const colWidth = (W - pad * 2) / 2;
+    const colWidth = (W - pad * 2) / 3;
     stats.forEach((item, i) => {
-      const x = pad + (i % 2) * colWidth;
-      const y = 780 + Math.floor(i / 2) * 92;
+      const x = pad + (i % 3) * colWidth;
+      const y = 770 + Math.floor(i / 3) * 110;
       ctx.fillStyle = muted;
-      ctx.font = `400 22px ${font}`;
+      ctx.font = `400 21px ${font}`;
       ctx.fillText(item[0], x, y);
       ctx.fillStyle = textColor;
-      ctx.font = `600 34px ${font}`;
+      ctx.font = `600 30px ${font}`;
       ctx.fillText(item[1], x, y + 36);
     });
 
