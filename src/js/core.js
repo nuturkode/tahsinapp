@@ -546,6 +546,15 @@ export function fmtWeekday(iso) {
   return WEEKDAY_ID.format(parseISO(iso));
 }
 
+export function khatamNote(p) {
+  if (!p) return '';
+  const base = `Sisa halaman ${p.remaining}, ${p.dailyPages} halaman/hari. `;
+  if (p.status === 'selesai') return 'Khatam selesai.';
+  if (p.status === 'terlambat') return `${base}Target terlewat; ketertinggalan ${p.behind} halaman.`;
+  if (p.behind) return `${base}Ketertinggalan ${p.behind} halaman dari jadwal.`;
+  return base + (p.ahead ? `Lebih cepat ${p.ahead} halaman dari jadwal.` : 'Sesuai jadwal.');
+}
+
 export function pct(part, total) {
   if (!total) return 0;
   return Math.round((Number(part) / Number(total)) * 100);

@@ -60,7 +60,10 @@ function defaultProfile_(user) {
     last_ayah: 0,
     last_read_at: '',
     fasting_target: 0,
-    ramadhan_qadha_total: 0
+    ramadhan_qadha_total: 0,
+    khatam_target: '',
+    khatam_start: '',
+    khatam_base_pages: 0
   };
 }
 
@@ -85,6 +88,7 @@ function profileDto_(row) {
     targetDzikir: Number(row.target_dzikir) || 33,
     fastingTarget: Math.max(0, Math.min(7, Math.round(Number(row.fasting_target) || 0))),
     ramadhanQadhaTotal: Math.max(0, Math.min(999, Math.round(Number(row.ramadhan_qadha_total) || 0))),
+    khatamTarget: String(row.khatam_target || ''),
     theme: row.theme === 'dark' ? 'dark' : 'light',
     notifChannel: row.notif_channel || 'calendar',
     cardPalette: row.card_palette || 'emerald',
@@ -120,6 +124,23 @@ function saveProfile_(user, patch) {
   if (patch.fastingTarget !== undefined) changes.fasting_target = Math.round(clamp_(patch.fastingTarget, 0, 7, 0));
   if (patch.ramadhanQadhaTotal !== undefined) {
     changes.ramadhan_qadha_total = Math.round(clamp_(patch.ramadhanQadhaTotal, 0, 999, 0));
+  }
+  if (patch.khatamTarget !== undefined) {
+    var khatamTarget = String(patch.khatamTarget || '');
+    if (!khatamTarget) {
+      changes.khatam_target = '';
+      changes.khatam_start = '';
+      changes.khatam_base_pages = 0;
+    } else {
+      if (!isValidISODate_(khatamTarget)) throw userError_('BAD_DATE', 'Tanggal khatam tidak valid.');
+      if (khatamTarget < todayISO_()) throw userError_('DATE_OLD', 'Tanggal khatam tidak boleh di masa lalu.');
+      if (khatamTarget > addDaysISO_(todayISO_(), 730)) throw userError_('DATE_FAR', 'Tanggal khatam maksimal 2 tahun ke depan.');
+      changes.khatam_target = khatamTarget;
+      if (!String(current.khatam_target || '') || !String(current.khatam_start || '')) {
+        changes.khatam_start = todayISO_();
+        changes.khatam_base_pages = quranTotalPages_(user.id);
+      }
+    }
   }
   if (patch.theme !== undefined) changes.theme = patch.theme === 'dark' ? 'dark' : 'light';
   if (patch.notifChannel !== undefined) {

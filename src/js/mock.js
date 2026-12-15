@@ -427,6 +427,9 @@ function load() {
   raw.profile.lastRead = raw.profile.lastRead || null;
   const ramadhanQadhaTotal = Math.round(Number(raw.profile.ramadhanQadhaTotal) || 0);
   raw.profile.ramadhanQadhaTotal = Math.max(0, Math.min(999, Number.isFinite(ramadhanQadhaTotal) ? ramadhanQadhaTotal : 0));
+  raw.profile.khatamTarget = raw.profile.khatamTarget || '';
+  raw.profile.khatamStart = raw.profile.khatamStart || '';
+  raw.profile.khatamBasePages = Number(raw.profile.khatamBasePages) || 0;
   return raw;
 }
 
@@ -484,6 +487,27 @@ function ramadhanQadha(db, profile) {
   return { total, done, remaining, percent: Math.min(100, Math.round((done / total) * 100)) };
 }
 
+function khatamPlan(profile, totalPages) {
+  const target = String((profile && profile.khatamTarget) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) return null;
+  const today = todayISO();
+  const start = String((profile && profile.khatamStart) || '') || today;
+  const base = Math.max(0, Math.min(604, Math.round(Number(profile && profile.khatamBasePages) || 0)));
+  const read = Math.max(0, Number(totalPages) || 0);
+  const diff = (from, to) => Math.round((parseISO(to) - parseISO(from)) / 86400000);
+  const totalDays = Math.max(1, diff(start, target) + 1);
+  const elapsed = Math.max(0, Math.min(totalDays, diff(start, today) + 1));
+  const expected = Math.min(604, base + Math.ceil(((604 - base) * elapsed) / totalDays));
+  const remaining = Math.max(0, 604 - read);
+  const rawLeft = diff(today, target) + 1;
+  const daysLeft = Math.max(0, rawLeft);
+  const dailyPages = remaining === 0 ? 0 : daysLeft > 0 ? Math.ceil(remaining / daysLeft) : remaining;
+  const behind = Math.max(0, expected - read);
+  const ahead = Math.max(0, read - expected);
+  const status = !remaining ? 'selesai' : rawLeft <= 0 ? 'terlambat' : behind ? 'tertinggal' : ahead ? 'didepan' : 'sesuai';
+  return { targetDate: target, daysLeft, remaining, dailyPages, behind, ahead, status };
+}
+
 function quranSummary(db, profile) {
   const today = todayISO();
   const logs = db.quran || [];
@@ -494,6 +518,7 @@ function quranSummary(db, profile) {
     target: Number(profile.targetTilawah) || 4,
     totalPages,
     khatamPct: Math.min(100, Math.round((totalPages / 604) * 100)),
+    khatam: khatamPlan(profile, totalPages),
     lastLog: logs.length ? logs[logs.length - 1] : null
   };
 }
@@ -1351,13 +1376,34 @@ export async function mockApi(action, payload = {}) {
         const n = Math.round(Number(patch.ramadhanQadhaTotal));
         patch.ramadhanQadhaTotal = Number.isFinite(n) ? Math.max(0, Math.min(999, n)) : 0;
       }
+      if (patch.khatamTarget !== undefined) {
+        const value = String(patch.khatamTarget || '');
+        if (value) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < today) throw { code: 'BAD_DATE', message: 'Tanggal khatam tidak valid atau sudah lewat.' };
+          if (value > addDaysISO(today, 730)) throw { code: 'DATE_FAR', message: 'Tanggal khatam maksimal 2 tahun ke depan.' };
+          if (!db.profile.khatamTarget || !db.profile.khatamStart) {
+            db.profile.khatamStart = today;
+            db.profile.khatamBasePages = quranSummary(db, db.profile).totalPages;
+          }
+        } else {
+          db.profile.khatamStart = '';
+          db.profile.khatamBasePages = 0;
+        }
+        db.profile.khatamTarget = value;
+        delete patch.khatamTarget;
+      }
       Object.assign(db.profile, patch);
       if (payload.cityId) {
         const city = CITIES.find((c) => c.id === String(payload.cityId));
         if (city) db.profile.cityName = city.name;
       }
       save(db);
-      return { profile: db.profile, ramadhanQadha: ramadhanQadha(db, db.profile), qadha: qadhaList(db) };
+      return {
+        profile: db.profile,
+        ramadhanQadha: ramadhanQadha(db, db.profile),
+        qadha: qadhaList(db),
+        quran: quranSummary(db, db.profile)
+      };
     }
     case 'journal.save': {
       const date = payload.date || today;

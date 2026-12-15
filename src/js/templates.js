@@ -383,7 +383,7 @@ export const tplDashboard = /* html */ `
       </span>
       <span class="min-w-0">
         <span class="block truncate text-sm font-semibold">Catat tilawah</span>
-        <span class="block text-[11px] text-muted">Target {{ quran.target || 4 }} halaman</span>
+        <span class="block text-[11px] text-muted">{{ khatamNote(quran.khatam) || 'Target ' + (quran.target || 4) + ' halaman' }}</span>
       </span>
     </button>
     <button type="button" class="card flex items-center gap-3 px-4 py-3 text-left transition hover:border-brand/40" @click="go('dzikir')">
@@ -687,7 +687,7 @@ export const tplQuran = /* html */ `
     <div class="flex items-start justify-between gap-3">
       <div>
         <h2 class="text-sm font-bold">Progres tilawah</h2>
-        <p class="text-[11px] text-muted">Target harian {{ quran.target || 4 }} halaman</p>
+        <p class="text-[11px] text-muted">{{ khatamNote(quran.khatam) || 'Target harian ' + (quran.target || 4) + ' halaman' }}</p>
       </div>
       <span class="chip chip-active">{{ quran.todayPages || 0 }}/{{ quran.target || 4 }}</span>
     </div>
@@ -708,6 +708,7 @@ export const tplQuran = /* html */ `
         <p class="text-[10px] leading-tight text-muted">catatan terakhir</p>
       </div>
     </div>
+    <input id="khatam-target" v-model="khatamTarget" type="date" class="input mt-4 !min-h-9 !py-1 !text-xs" aria-label="Target tanggal khatam" @change="saveKhatam" />
   </section>
 
   <section class="card space-y-3 px-4 py-4">

@@ -44,6 +44,9 @@ function familyProfileFor_(userId) {
     target_dzikir: 33,
     fasting_target: 0,
     ramadhan_qadha_total: 0,
+    khatam_target: '',
+    khatam_start: '',
+    khatam_base_pages: 0,
     theme: 'light',
     notif_channel: 'calendar'
   };

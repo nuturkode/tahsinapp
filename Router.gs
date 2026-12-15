@@ -353,7 +353,8 @@ var ROUTES = {
     return {
       profile: profileDto_(row),
       ramadhanQadha: ramadhanQadha_(user, row),
-      qadha: qadhaList_(user, row)
+      qadha: qadhaList_(user, row),
+      quran: quranSummary_(user, row)
     };
   },
 

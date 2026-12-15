@@ -156,6 +156,51 @@ function quranLogs_(user) {
   return logs.slice(0, 12);
 }
 
+function quranTotalPages_(userId) {
+  var total = 0;
+  readTable_('QuranLog').forEach(function (row) {
+    if (String(row.user_id) !== userId) return;
+    total += Number(row.pages) || 0;
+  });
+  return total;
+}
+
+function khatamPlan_(profile, totalPages) {
+  var target = String((profile && profile.khatam_target) || '');
+  if (!isValidISODate_(target)) return null;
+  var today = todayISO_();
+  var start = String((profile && profile.khatam_start) || '') || today;
+  if (!isValidISODate_(start)) start = today;
+  var base = Math.max(0, Math.min(604, Math.round(Number(profile && profile.khatam_base_pages) || 0)));
+  var read = Math.max(0, Number(totalPages) || 0);
+  var diff = function (from, to) {
+    return Math.round((parseISO_(to).getTime() - parseISO_(from).getTime()) / 86400000);
+  };
+  var totalDays = Math.max(1, diff(start, target) + 1);
+  var elapsed = Math.max(0, Math.min(totalDays, diff(start, today) + 1));
+  var expected = Math.min(604, base + Math.ceil(((604 - base) * elapsed) / totalDays));
+  var remaining = Math.max(0, 604 - read);
+  var rawLeft = diff(today, target) + 1;
+  var daysLeft = Math.max(0, rawLeft);
+  var dailyPages = remaining === 0 ? 0 : daysLeft > 0 ? Math.ceil(remaining / daysLeft) : remaining;
+  var behind = Math.max(0, expected - read);
+  var ahead = Math.max(0, read - expected);
+  var status = 'sesuai';
+  if (remaining === 0) status = 'selesai';
+  else if (rawLeft <= 0) status = 'terlambat';
+  else if (behind > 0) status = 'tertinggal';
+  else if (ahead > 0) status = 'didepan';
+  return {
+    targetDate: target,
+    daysLeft: daysLeft,
+    remaining: remaining,
+    dailyPages: dailyPages,
+    behind: behind,
+    ahead: ahead,
+    status: status
+  };
+}
+
 function quranSummary_(user, profile) {
   var today = todayISO_();
   var todayPages = 0;
@@ -175,6 +220,7 @@ function quranSummary_(user, profile) {
     target: Number(profile.target_tilawah) || 4,
     totalPages: totalPages,
     khatamPct: Math.min(100, Math.round((totalPages / 604) * 100)),
+    khatam: khatamPlan_(profile, totalPages),
     lastLog: last
   };
 }

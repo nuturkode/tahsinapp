@@ -10,6 +10,7 @@ import {
   isoOfDate,
   fmtDate,
   fmtDateShort,
+  khatamNote,
   initFlatpickr,
   renderChart,
   chartBase,
@@ -380,6 +381,7 @@ export const DashboardView = {
       next,
       countdown,
       quranPct,
+      khatamNote,
       last14,
       ramadhanBanner,
       dateLabel,
@@ -646,6 +648,17 @@ export const QuranView = {
       Math.min(100, Math.round(((quran.value.todayPages || 0) / Math.max(1, quran.value.target || 1)) * 100))
     );
 
+    const khatamTarget = ref((quran.value.khatam && quran.value.khatam.targetDate) || '');
+
+    async function saveKhatam() {
+      try {
+        const out = await api('profile.save', { khatamTarget: khatamTarget.value || '' });
+        if (out && out.quran) state.quran = out.quran;
+      } catch (err) {
+        alertError(err);
+      }
+    }
+
     onMounted(async () => {
       try {
         const [s, l, h] = await Promise.all([api('quran.surahs'), api('quran.logs'), api('hafalan.list')]);
@@ -817,6 +830,9 @@ export const QuranView = {
       form,
       todayPct,
       save,
+      khatamNote,
+      khatamTarget,
+      saveKhatam,
       hafalan,
       hafalanForm,
       savingHafalan,
