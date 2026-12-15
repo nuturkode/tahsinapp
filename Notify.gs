@@ -21,7 +21,7 @@ function installTriggers_() {
     .nearMinute(30)
     .create();
 
-  return 'Trigger dipasang: dailyCalendarJob_ (04:10), weeklyReportJob_ (Senin 06:00) & backupWeeklyJob_ (Minggu 03:30).';
+  return 'Trigger dipasang: dailyCalendarJob_ (04:10, kalender & email puasa), weeklyReportJob_ (Senin 06:00) & backupWeeklyJob_ (Minggu 03:30).';
 }
 
 function removeTriggers_() {
@@ -35,17 +35,82 @@ function removeTriggers_() {
 function dailyCalendarJob_() {
   var started = Date.now();
   var profiles = readTable_('Profiles');
+  var users = readTable_('Users');
+  var emailById = {};
+  users.forEach(function (user) {
+    emailById[String(user.user_id)] = String(user.email || '');
+  });
 
   for (var i = 0; i < profiles.length; i++) {
     if (Date.now() - started > 240000) break; // batas aman 4 menit
     var row = profiles[i];
-    if (String(row.notif_channel) !== 'calendar') continue;
+    var channel = String(row.notif_channel || 'calendar');
+    if (channel === 'none') continue;
     try {
-      syncCalendar_(row);
+      if (channel === 'calendar') syncCalendar_(row);
+      else if (channel === 'email') sendFastingEmail_(row, emailById[String(row.user_id)] || '');
     } catch (err) {
       // satu pengguna gagal tidak boleh menghentikan yang lain
     }
   }
+}
+
+/**
+ * Pengingat puasa untuk satu tanggal. Kosong bila tidak ada anjuran, hari
+ * terlarang, bulan Ramadhan, atau kanal notifikasi nonaktif.
+ * Jadwal qadha default: Senin & Kamis selama sisa qadha Ramadhan > 0.
+ */
+function fastingReminderFor_(user, profile, iso, plan) {
+  var hijri = hijriFromISO_(iso, Number(profile.hijri_adj) || 0);
+  if (hijri.month === 9) return null;
+  if (HARAM_FASTING_DAYS[hijri.month + '-' + hijri.day]) return null;
+
+  var weekday = parseISO_(iso).getDay();
+  var special = (hijri.month === 12 && hijri.day === 9) || (hijri.month === 1 && hijri.day === 10);
+  var labels = [];
+  if (hijri.month === 12 && hijri.day === 9) labels.push('Arafah');
+  if (hijri.month === 1 && hijri.day === 10) labels.push('Asyura');
+  if (hijri.day >= 13 && hijri.day <= 15) labels.push('Ayyamul Bidh');
+  if (!special && (weekday === 1 || weekday === 4)) labels.push('Senin/Kamis');
+
+  var qadhaPlan = plan || ramadhanQadha_(user, profile);
+  var qadhaActive = qadhaPlan.total > 0 && qadhaPlan.remaining > 0;
+  var qadhaDay = qadhaActive && (weekday === 1 || weekday === 4);
+
+  var title = '';
+  if (special) title = 'Puasa ' + labels.join(' & ');
+  else if (qadhaDay) title = 'Puasa qadha Ramadhan';
+  else if (labels.length) title = 'Puasa ' + labels.join(' & ');
+  else return null;
+
+  var parts = [];
+  if (qadhaActive) parts.push('Sisa qadha Ramadhan: ' + qadhaPlan.remaining + ' dari ' + qadhaPlan.total + ' hari.');
+  if (qadhaDay) {
+    parts.push('Jadwal qadha: Senin & Kamis.');
+    if (labels.length && !special) parts.push('Bertepatan: Puasa ' + labels.join(' & ') + '.');
+  }
+
+  return { title: title, description: parts.join(' '), labels: labels, qadha: qadhaPlan };
+}
+
+/** Email pengingat puasa hari ini; hanya dikirim bila ada anjuran puasa. */
+function sendFastingEmail_(profile, email) {
+  if (!email) return false;
+  var today = todayISO_();
+  var reminder = fastingReminderFor_({ id: String(profile.user_id) }, profile, today);
+  if (!reminder) return false;
+
+  var lines = [
+    'Assalamualaikum ' + (profile.nama || 'Sahabat') + ',',
+    '',
+    'Pengingat puasa hari ini (' + today + '):',
+    '• ' + reminder.title
+  ];
+  if (reminder.description) lines.push('• ' + reminder.description);
+  lines.push('', 'Catat puasa Anda di IbadahKu setelah berbuka.', '— IbadahKu');
+
+  MailApp.sendEmail(email, 'Pengingat puasa hari ini — IbadahKu', lines.join('\n'));
+  return true;
 }
 
 function syncCalendar_(row) {
@@ -76,6 +141,41 @@ function syncCalendar_(row) {
         reminders: [CalendarApp.newReminder().setMethod('popup').setMinutesBefore(10)]
       });
     }
+  }
+
+  // Pengingat puasa dibuat pada malam sebelumnya pukul 20:00 agar notifikasi
+  // muncul sebelum sahur. Hari ini tidak dibuat karena jadwalnya sudah lewat.
+  var user = { id: String(row.user_id) };
+  var qadhaPlan = ramadhanQadha_(user, row);
+  for (var f = 1; f <= 7; f++) {
+    var fastingDate = addDaysISO_(today, f);
+    var reminder = fastingReminderFor_(user, row, fastingDate, qadhaPlan);
+    if (!reminder) continue;
+
+    var evening = addDaysISO_(fastingDate, -1);
+    var start = parseISO_(evening);
+    start.setHours(20, 0, 0, 0);
+    if (start.getTime() <= Date.now()) continue;
+    var end = new Date(start.getTime() + 15 * 60000);
+    var title = 'Besok: ' + reminder.title;
+    var description = 'IbadahKu · pengingat puasa.';
+    if (reminder.description) description += ' ' + reminder.description;
+    description += ' · ' + fastingDate;
+
+    var existingFasting = calendar.getEvents(start, end, { search: title });
+    if (existingFasting.length) {
+      try {
+        existingFasting[0].setDescription(description);
+      } catch (err) {
+        // event lama tetap dipakai bila tidak bisa diperbarui
+      }
+      continue;
+    }
+
+    calendar.createEvent(title, start, end, {
+      description: description,
+      reminders: [CalendarApp.newReminder().setMethod('popup').setMinutesBefore(10)]
+    });
   }
 }
 

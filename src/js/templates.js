@@ -1784,6 +1784,7 @@ export const tplPengaturan = /* html */ `
           <option value="email">Email harian</option>
           <option value="none">Nonaktif</option>
         </select>
+        <p class="mt-1 text-[10px] text-muted">Calendar: jadwal sholat + pengingat puasa. Email: pengingat puasa harian + ringkasan mingguan.</p>
       </div>
     </div>
     <button type="button" class="btn-primary w-full" :disabled="saving" @click="save">{{ saving ? 'Menyimpan…' : 'Simpan pengaturan' }}</button>

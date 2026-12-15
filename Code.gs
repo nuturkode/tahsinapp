@@ -38,7 +38,7 @@ function setup() {
   return 'Database siap' + (email ? ' untuk ' + email : '') + ': ' + ss.getUrl();
 }
 
-/** Jalankan sekali untuk pengingat harian (Google Calendar), laporan mingguan, dan cadangan mingguan Drive. */
+/** Jalankan sekali untuk pengingat harian (Google Calendar/email puasa), laporan mingguan, dan cadangan mingguan Drive. */
 function setupTriggers() {
   return installTriggers_();
 }
