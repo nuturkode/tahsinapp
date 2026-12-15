@@ -86,6 +86,7 @@ function defaultProfile() {
     targetTilawah: 4,
     targetDzikir: 33,
     fastingTarget: 0,
+    ramadhanQadhaTotal: 0,
     theme: 'light',
     notifChannel: 'calendar',
     lastRead: null
@@ -424,6 +425,8 @@ function load() {
   raw.qadha = raw.qadha || seedQadha();
   raw.hafalan = raw.hafalan || [];
   raw.profile.lastRead = raw.profile.lastRead || null;
+  const ramadhanQadhaTotal = Math.round(Number(raw.profile.ramadhanQadhaTotal) || 0);
+  raw.profile.ramadhanQadhaTotal = Math.max(0, Math.min(999, Number.isFinite(ramadhanQadhaTotal) ? ramadhanQadhaTotal : 0));
   return raw;
 }
 
@@ -462,6 +465,23 @@ function fastingWeek(db, date) {
     if (String((rows[d] && rows[d].status) || '') === 'puasa') days++;
   });
   return { from, to, days };
+}
+
+function ramadhanQadha(db, profile) {
+  const total = Math.max(0, Math.min(999, Math.round(Number(profile && profile.ramadhanQadhaTotal) || 0)));
+  if (total <= 0) return { total: 0, done: 0, remaining: 0, percent: 0 };
+  let count = 0;
+  const rows = db.fastings || {};
+  Object.keys(rows).forEach((date) => {
+    const row = rows[date];
+    if (!row) return;
+    if (String(row.status || '') !== 'puasa') return;
+    if (String(row.type || '') !== 'qadha') return;
+    count++;
+  });
+  const done = Math.min(total, count);
+  const remaining = Math.max(0, total - done);
+  return { total, done, remaining, percent: Math.min(100, Math.round((done / total) * 100)) };
 }
 
 function quranSummary(db, profile) {
@@ -542,7 +562,16 @@ function sunnahCounts(db, date) {
 }
 
 function qadhaList(db) {
-  return QADHA_KINDS.map((k) => ({ kind: k.key, label: k.label, remaining: Number(db.qadha[k.key]) || 0 }));
+  const plan = ramadhanQadha(db, db.profile || {});
+  return QADHA_KINDS.map((k) => {
+    const managed = k.key === 'puasa' && plan.total > 0;
+    return {
+      kind: k.key,
+      label: k.label,
+      remaining: managed ? plan.remaining : Number(db.qadha[k.key]) || 0,
+      plan: managed
+    };
+  });
 }
 
 function hafalanList(db) {
@@ -640,7 +669,17 @@ function monthlyReport(db, profile, year, month) {
 
   const hafalan = hafalanList(db);
 
-  const fasting = { puasa: 0, batal: 0, total: 0, types: {}, streak: 0, target: 0, weeks: 0, weeksAchieved: 0 };
+  const fasting = {
+    puasa: 0,
+    batal: 0,
+    total: 0,
+    types: {},
+    streak: 0,
+    target: 0,
+    weeks: 0,
+    weeksAchieved: 0,
+    qadhaRamadhan: { total: 0, done: 0, remaining: 0, percent: 0 }
+  };
   const fastingByDate = db.fastings || {};
   Object.keys(fastingByDate).forEach((date) => {
     if (date < from || date > to) return;
@@ -681,6 +720,7 @@ function monthlyReport(db, profile, year, month) {
     fasting.weeks = keys.length;
     fasting.weeksAchieved = keys.filter((key) => buckets[key] >= weeklyTarget).length;
   }
+  fasting.qadhaRamadhan = ramadhanQadha(db, profile);
 
   let ramadhan = null;
   Object.keys(db.ramadhan || {}).forEach((date) => {
@@ -879,6 +919,7 @@ export async function mockApi(action, payload = {}) {
         dhikr: dhikrSummary(db, profile),
         sunnah: sunnahCounts(db, today),
         qadha: qadhaList(db),
+        ramadhanQadha: ramadhanQadha(db, profile),
         fasting: fastingToday(db, today),
         fastingWeek: fastingWeek(db, today),
         hafalan: hafalanList(db),
@@ -962,6 +1003,9 @@ export async function mockApi(action, payload = {}) {
     case 'qadha.adjust': {
       const kind = QADHA_KINDS.find((k) => k.key === payload.kind);
       if (!kind) throw { code: 'BAD_KIND', message: 'Jenis qadha tidak dikenali.' };
+      if (kind.key === 'puasa' && Number(profile.ramadhanQadhaTotal) > 0) {
+        throw { code: 'QADHA_PLAN_ACTIVE', message: 'Qadha puasa diatur lewat rencana qadha Ramadhan.' };
+      }
       const delta = Math.max(-999, Math.min(999, Number(payload.delta) || 0));
       db.qadha[kind.key] = Math.max(0, Math.min(999, (Number(db.qadha[kind.key]) || 0) + delta));
       save(db);
@@ -1234,7 +1278,13 @@ export async function mockApi(action, payload = {}) {
       db.fastings = db.fastings || {};
       db.fastings[date] = entry;
       save(db);
-      return { date, entry, week: fastingWeek(db, today) };
+      return {
+        date,
+        entry,
+        week: fastingWeek(db, today),
+        ramadhanQadha: ramadhanQadha(db, db.profile),
+        qadha: qadhaList(db)
+      };
     }
     case 'profile.save': {
       const patch = { ...(payload || {}) };
@@ -1242,13 +1292,17 @@ export async function mockApi(action, payload = {}) {
         const n = Math.round(Number(patch.fastingTarget));
         patch.fastingTarget = Number.isFinite(n) ? Math.max(0, Math.min(7, n)) : 0;
       }
+      if (patch.ramadhanQadhaTotal !== undefined) {
+        const n = Math.round(Number(patch.ramadhanQadhaTotal));
+        patch.ramadhanQadhaTotal = Number.isFinite(n) ? Math.max(0, Math.min(999, n)) : 0;
+      }
       Object.assign(db.profile, patch);
       if (payload.cityId) {
         const city = CITIES.find((c) => c.id === String(payload.cityId));
         if (city) db.profile.cityName = city.name;
       }
       save(db);
-      return { profile: db.profile };
+      return { profile: db.profile, ramadhanQadha: ramadhanQadha(db, db.profile), qadha: qadhaList(db) };
     }
     case 'journal.save': {
       const date = payload.date || today;

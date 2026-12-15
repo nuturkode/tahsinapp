@@ -101,7 +101,16 @@ export function drawReportCard(canvas, report, profile = {}) {
     ctx.fillText('kepatuhan sholat', cx, cy + 68);
     ctx.textAlign = 'left';
 
-    const fasting = report.fasting || { puasa: 0, batal: 0, streak: 0, types: {}, target: 0, weeks: 0, weeksAchieved: 0 };
+    const fasting = report.fasting || {
+      puasa: 0,
+      batal: 0,
+      streak: 0,
+      types: {},
+      target: 0,
+      weeks: 0,
+      weeksAchieved: 0,
+      qadhaRamadhan: { total: 0, done: 0, remaining: 0, percent: 0 }
+    };
     const stats = [
       ['Sholat tercatat', `${report.prayers.done}/${report.prayers.total}`],
       ['Jamaah', String(report.prayers.jamaah)],
@@ -138,10 +147,20 @@ export function drawReportCard(canvas, report, profile = {}) {
           Number(fastingTypes[b]) - Number(fastingTypes[a]) ||
           fastingTypeLabel(a).localeCompare(fastingTypeLabel(b))
       );
+    const qadhaPlan = fasting.qadhaRamadhan || { total: 0, done: 0, remaining: 0, percent: 0 };
+    const fastingLineParts = [];
+    if (Number(qadhaPlan.total) > 0) {
+      fastingLineParts.push(`Qadha Ramadhan ${qadhaPlan.done}/${qadhaPlan.total} hari`);
+    }
     if (fastingTypeKeys.length) {
-      let typeLine = `Puasa per jenis: ${fastingTypeKeys
-        .map((key) => `${fastingTypeLabel(key)} ${fastingTypes[key]} hari`)
-        .join(' · ')}`;
+      fastingLineParts.push(
+        `Puasa per jenis: ${fastingTypeKeys
+          .map((key) => `${fastingTypeLabel(key)} ${fastingTypes[key]} hari`)
+          .join(' · ')}`
+      );
+    }
+    if (fastingLineParts.length) {
+      let typeLine = fastingLineParts.join(' · ');
       ctx.fillStyle = muted;
       ctx.font = `400 20px ${font}`;
       const maxWidth = W - pad * 2;

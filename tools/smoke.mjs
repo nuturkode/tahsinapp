@@ -527,6 +527,68 @@ checks.push([
     /target puasa mingguan\s*2 hari\/minggu/i.test(text())
 ]);
 
+/* Rencana qadha Ramadhan: catat utang, setiap puasa qadha mengurangi sisa otomatis. */
+await goRoute('beranda', 500);
+const qadhaInput = app.querySelector('#ramadhan-qadha-input');
+const qadhaSave = app.querySelector('#ramadhan-qadha-save');
+const qadhaAwal = qadhaInput ? qadhaInput.value : '';
+checks.push([
+  'rencana-qadha-beranda-awal',
+  Boolean(qadhaInput && qadhaSave) &&
+    qadhaAwal === '0' &&
+    /rencana qadha ramadhan/i.test(text()) &&
+    /catat utang puasa ramadhan/i.test(text())
+]);
+if (qadhaInput) {
+  qadhaInput.value = '7';
+  qadhaInput.dispatchEvent(new win.Event('input', { bubbles: true }));
+}
+if (qadhaSave) qadhaSave.click();
+await wait(800);
+const planQadha = () => Number(((demoDb().profile || {}).ramadhanQadhaTotal) || 0);
+checks.push([
+  'rencana-qadha-simpan',
+  planQadha() === 7 &&
+    /3\s*\/\s*7\s*hari/i.test(text()) &&
+    /sisa 4 hari/i.test(text())
+]);
+
+/* Ubah puasa sunnah 12 Des menjadi qadha: sisa rencana berkurang otomatis, tawaran lama dilewati. */
+await goRoute('kalender', 650);
+clickCalendarDay(12);
+await wait(80);
+const pickedPlanQadha = await setFastingType('qadha');
+const offersBeforePlan = offerCalls().length;
+const clickedPlanQadha = clickButton('Puasa');
+await wait(800);
+checks.push([
+  'rencana-qadha-otomatis',
+  Boolean(pickedPlanQadha && clickedPlanQadha) &&
+    offerCalls().length === offersBeforePlan &&
+    qadhaPuasa() === qadhaStart - 2 &&
+    String((demoDb().fastings['2026-12-12'] || {}).type) === 'qadha'
+]);
+
+await goRoute('beranda', 500);
+checks.push([
+  'rencana-qadha-progres',
+  /4\s*\/\s*7\s*hari/i.test(text()) && /sisa 3 hari/i.test(text())
+]);
+
+await goRoute('sholat', 650);
+checks.push([
+  'rencana-qadha-sholat',
+  /puasa\s*3\s*otomatis/i.test(text()) && /24 sisa/i.test(text())
+]);
+
+await goRoute('laporan', 900);
+checks.push([
+  'rencana-qadha-laporan',
+  /progres qadha ramadhan/i.test(text()) &&
+    /4\/7 hari\s*\(57%\)/i.test(text()) &&
+    /qadha ramadhan\s*4\/7 hari\s*·\s*sisa 3 hari/i.test(text())
+]);
+
 await goRoute('kalender');
 await shiftCalendar('button[aria-label="Bulan sebelumnya"]', 9);
 checks.push(['puasa-terlarang-idul-fitri', await disabledOnProhibited('2026-03-18', 18, 'Idul Fitri')]);

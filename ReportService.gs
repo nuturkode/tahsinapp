@@ -122,6 +122,7 @@ function monthlyReport_(user, profile, year, month) {
 
   var hafalan = hafalanList_(user);
   var fasting = fastingSummary_(user, from, to, Number(profile.fasting_target) || 0);
+  fasting.qadhaRamadhan = ramadhanQadha_(user, profile);
 
   var ramadhan = null;
   readTable_('RamadhanLog').forEach(function (row) {

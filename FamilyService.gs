@@ -43,6 +43,7 @@ function familyProfileFor_(userId) {
     target_tilawah: 4,
     target_dzikir: 33,
     fasting_target: 0,
+    ramadhan_qadha_total: 0,
     theme: 'light',
     notif_channel: 'calendar'
   };

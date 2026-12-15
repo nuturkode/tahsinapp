@@ -111,7 +111,9 @@ function markSunnah_(user, payload) {
 
 /* ---------------------------------------------------------------- qadha */
 
-function qadhaList_(user) {
+function qadhaList_(user, profile) {
+  var p = profile || getProfile_(user);
+  var plan = ramadhanQadha_(user, p);
   var rows = readTable_('Qadha');
   var map = {};
   rows.forEach(function (row) {
@@ -119,7 +121,13 @@ function qadhaList_(user) {
     map[String(row.kind)] = Number(row.remaining) || 0;
   });
   return QADHA_KINDS.map(function (kind) {
-    return { kind: kind.key, label: kind.label, remaining: map[kind.key] || 0 };
+    var managed = kind.key === 'puasa' && plan.total > 0;
+    return {
+      kind: kind.key,
+      label: kind.label,
+      remaining: managed ? plan.remaining : map[kind.key] || 0,
+      plan: managed
+    };
   });
 }
 
@@ -136,6 +144,10 @@ function adjustQadha_(user, payload) {
     if (QADHA_KINDS[i].key === kind) known = true;
   }
   if (!known) throw userError_('BAD_KIND', 'Jenis qadha tidak dikenali.');
+  var profile = getProfile_(user);
+  if (kind === 'puasa' && (Number(profile.ramadhan_qadha_total) || 0) > 0) {
+    throw userError_('QADHA_PLAN_ACTIVE', 'Qadha puasa diatur lewat rencana qadha Ramadhan.');
+  }
 
   var delta = clamp_(payload.delta, -999, 999, 0);
   var logId = user.id + '|' + kind;
@@ -165,7 +177,7 @@ function adjustQadha_(user, payload) {
     }
   });
 
-  var list = qadhaList_(user);
+  var list = qadhaList_(user, profile);
   return { qadha: list, total: qadhaTotal_(list) };
 }
 
@@ -324,6 +336,30 @@ function fastingEntry_(user, date) {
   return null;
 }
 
+function qadhaPuasaCount_(user) {
+  var count = 0;
+  readTable_('FastingLog').forEach(function (row) {
+    if (String(row.user_id) !== user.id) return;
+    if (String(row.status || '') !== 'puasa') return;
+    if (String(row.type || '') !== 'qadha') return;
+    count++;
+  });
+  return count;
+}
+
+function ramadhanQadha_(user, profile) {
+  var total = Math.max(0, Math.min(999, Math.round(Number(profile && profile.ramadhan_qadha_total) || 0)));
+  if (total <= 0) return { total: 0, done: 0, remaining: 0, percent: 0 };
+  var done = Math.min(total, qadhaPuasaCount_(user));
+  var remaining = Math.max(0, total - done);
+  return {
+    total: total,
+    done: done,
+    remaining: remaining,
+    percent: Math.min(100, Math.round((done / total) * 100))
+  };
+}
+
 function fastingWeekStart_(iso) {
   var weekday = parseISO_(iso).getDay();
   var offset = (weekday + 6) % 7;
@@ -439,7 +475,13 @@ function saveFasting_(user, profile, payload) {
     }
   });
 
-  return { date: date, entry: { date: date, type: type, status: status }, week: fastingWeek_(user, todayISO_()) };
+  return {
+    date: date,
+    entry: { date: date, type: type, status: status },
+    week: fastingWeek_(user, todayISO_()),
+    ramadhanQadha: ramadhanQadha_(user, profile),
+    qadha: qadhaList_(user, profile)
+  };
 }
 
 function hijriMonth_(year, month) {

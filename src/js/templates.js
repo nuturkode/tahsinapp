@@ -300,6 +300,53 @@ export const tplDashboard = /* html */ `
     <p v-else class="mt-2 text-[11px] text-muted">Pilih target untuk melihat progres puasa minggu ini.</p>
   </section>
 
+  <section class="card px-4 py-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h2 class="text-sm font-bold">Rencana qadha Ramadhan</h2>
+        <p class="text-[11px] text-muted">Catat utang puasa Ramadhan; setiap puasa qadha mengurangi sisa otomatis.</p>
+      </div>
+      <span
+        v-if="ramadhanQadha.total > 0"
+        class="chip shrink-0 !min-h-6 !px-2 !text-[10px]"
+        :class="{ 'chip-active': ramadhanQadha.remaining === 0 }"
+      >{{ ramadhanQadhaStatus }}</span>
+    </div>
+    <div class="mt-3 flex items-end gap-2">
+      <label class="min-w-0 flex-1">
+        <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted">Jumlah utang (hari)</span>
+        <input
+          id="ramadhan-qadha-input"
+          v-model.number="ramadhanQadhaInput"
+          class="input !min-h-9 !py-1 !text-xs"
+          type="number"
+          min="0"
+          max="999"
+          inputmode="numeric"
+          aria-label="Jumlah utang puasa Ramadhan"
+          :disabled="ramadhanQadhaSaving"
+          @keyup.enter="saveRamadhanQadha"
+        />
+      </label>
+      <button
+        id="ramadhan-qadha-save"
+        type="button"
+        class="btn-primary !min-h-9 !px-3 !text-xs"
+        :disabled="ramadhanQadhaSaving"
+        @click="saveRamadhanQadha"
+      >{{ ramadhanQadhaSaving ? 'Menyimpan…' : 'Simpan' }}</button>
+    </div>
+    <template v-if="ramadhanQadha.total > 0">
+      <div class="mt-3 flex items-end justify-between gap-2">
+        <p class="stat-value">{{ ramadhanQadha.done }}<span class="ml-1 text-xs font-semibold text-muted">/ {{ ramadhanQadha.total }} hari</span></p>
+        <span class="text-[11px] font-semibold text-muted">{{ ramadhanQadha.percent }}%</span>
+      </div>
+      <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-soft dark:bg-[#103328]">
+        <div class="h-full rounded-full bg-brand transition-all duration-500" :style="{ width: ramadhanQadha.percent + '%' }"></div>
+      </div>
+    </template>
+  </section>
+
   <section class="card px-4 py-4">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-sm font-bold">Amalan 14 hari</h2>
@@ -574,8 +621,11 @@ export const tplSholat = /* html */ `
       <li v-for="q in qadha" :key="q.kind" class="flex items-center gap-2 py-2">
         <span class="flex-1 text-xs font-semibold">{{ q.label }}</span>
         <span class="w-8 text-center font-mono text-sm font-semibold">{{ q.remaining }}</span>
-        <button type="button" class="btn-quiet !min-h-7 !px-2" :aria-label="'Kurangi qadha ' + q.label" @click="stepQadha(q.kind, -1)">−</button>
-        <button type="button" class="btn-quiet !min-h-7 !px-2" :aria-label="'Tambah qadha ' + q.label" @click="stepQadha(q.kind, 1)">+</button>
+        <template v-if="!q.plan">
+          <button type="button" class="btn-quiet !min-h-7 !px-2" :aria-label="'Kurangi qadha ' + q.label" @click="stepQadha(q.kind, -1)">−</button>
+          <button type="button" class="btn-quiet !min-h-7 !px-2" :aria-label="'Tambah qadha ' + q.label" @click="stepQadha(q.kind, 1)">+</button>
+        </template>
+        <span v-else class="text-[10px] font-semibold text-muted">otomatis</span>
       </li>
     </ul>
     <p class="mt-2 text-[10px] text-muted">Kurangi saat Anda mengqadha, tambah saat mencatat hutang baru.</p>
@@ -941,6 +991,19 @@ export const tplLaporan = /* html */ `
           <li v-if="report.fasting && report.fasting.target" class="flex justify-between"><span class="text-muted">Capaian target</span><span class="font-semibold">{{ report.fasting.weeksAchieved }}/{{ report.fasting.weeks }} minggu</span></li>
           <li v-if="report.weakest" class="flex justify-between"><span class="text-muted">Paling sering terlewat</span><span class="font-semibold">{{ report.weakest }}</span></li>
         </ul>
+        <div
+          v-if="report.fasting && report.fasting.qadhaRamadhan && report.fasting.qadhaRamadhan.total"
+          class="rounded-xl border border-line px-3 py-2 text-xs dark:border-[#174438]"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Progres qadha Ramadhan</p>
+            <span class="chip !min-h-6 !px-2 !text-[10px]" :class="{ 'chip-active': report.fasting.qadhaRamadhan.remaining === 0 }">{{ report.fasting.qadhaRamadhan.remaining === 0 ? 'Tuntas' : 'Sisa ' + report.fasting.qadhaRamadhan.remaining + ' hari' }}</span>
+          </div>
+          <p class="mt-1 font-semibold">{{ report.fasting.qadhaRamadhan.done }}/{{ report.fasting.qadhaRamadhan.total }} hari ({{ report.fasting.qadhaRamadhan.percent }}%)</p>
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-soft dark:bg-[#103328]">
+            <div class="h-full rounded-full bg-brand" :style="{ width: report.fasting.qadhaRamadhan.percent + '%' }"></div>
+          </div>
+        </div>
         <div v-if="report.fasting && fastingTypeRows.length" class="rounded-xl border border-line px-3 py-2 text-xs dark:border-[#174438]">
           <p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Rincian per jenis puasa</p>
           <ul class="mt-1 space-y-1">
@@ -970,6 +1033,7 @@ export const tplLaporan = /* html */ `
           <tr v-if="report.fasting"><td style="padding:4px 0;border-bottom:1px solid #ddd">Streak puasa</td><td style="text-align:right">{{ report.fasting.streak || 0 }} hari</td></tr>
           <tr v-if="report.fasting && report.fasting.target"><td style="padding:4px 0;border-bottom:1px solid #ddd">Target puasa mingguan</td><td style="text-align:right">{{ report.fasting.target }} hari/minggu</td></tr>
           <tr v-if="report.fasting && report.fasting.target"><td style="padding:4px 0;border-bottom:1px solid #ddd">Capaian target puasa</td><td style="text-align:right">{{ report.fasting.weeksAchieved }}/{{ report.fasting.weeks }} minggu</td></tr>
+          <tr v-if="report.fasting && report.fasting.qadhaRamadhan && report.fasting.qadhaRamadhan.total"><td style="padding:4px 0;border-bottom:1px solid #ddd">Qadha Ramadhan</td><td style="text-align:right">{{ report.fasting.qadhaRamadhan.done }}/{{ report.fasting.qadhaRamadhan.total }} hari · sisa {{ report.fasting.qadhaRamadhan.remaining }} hari</td></tr>
           <tr v-if="report.fasting && fastingTypeRows.length"><td style="padding:4px 0;border-bottom:1px solid #ddd">Jenis puasa</td><td style="text-align:right">{{ fastingTypeSummary }}</td></tr>
           <tr><td style="padding:4px 0;border-bottom:1px solid #ddd">Streak sholat</td><td style="text-align:right">{{ report.streak }} hari</td></tr>
           <tr v-if="report.ramadhan"><td style="padding:4px 0;border-bottom:1px solid #ddd">Rekap Ramadhan</td><td style="text-align:right">{{ report.ramadhan.tarawihDays }} hari tarawih · {{ report.ramadhan.tadarusPages }} hlm tadarus</td></tr>

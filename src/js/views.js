@@ -78,6 +78,7 @@ function markQadhaReduced(date) {
 
 /** Tawarkan pengurangan 1 pada sisa qadha puasa setelah puasa qadha tercatat. */
 async function offerQadhaPuasaReduction(date) {
+  if (state.ramadhanQadha && state.ramadhanQadha.total > 0) return false;
   const row = (state.qadha || []).find((item) => item.kind === 'puasa');
   const remaining = row ? Number(row.remaining) || 0 : 0;
   if (!date || remaining <= 0 || qadhaReducedMap()[date]) return false;
@@ -154,6 +155,45 @@ export const DashboardView = {
       const left = Math.max(0, fastingTarget.value - fastingWeekDays.value);
       return left === 0 ? 'Target tercapai' : `Kurang ${left} hari`;
     });
+    const ramadhanQadha = computed(
+      () => state.ramadhanQadha || { total: 0, done: 0, remaining: 0, percent: 0 }
+    );
+    const ramadhanQadhaInput = ref(Number(ramadhanQadha.value.total) || 0);
+    const ramadhanQadhaSaving = ref(false);
+    const ramadhanQadhaStatus = computed(() => {
+      const plan = ramadhanQadha.value;
+      if (!plan.total) return '';
+      return plan.remaining === 0 ? 'Qadha tuntas' : `Sisa ${plan.remaining} hari`;
+    });
+    watch(
+      () => ramadhanQadha.value.total,
+      (total) => {
+        ramadhanQadhaInput.value = Number(total) || 0;
+      }
+    );
+
+    async function saveRamadhanQadha() {
+      if (ramadhanQadhaSaving.value) return;
+      const raw = Number(ramadhanQadhaInput.value);
+      const next = Number.isFinite(raw) ? Math.max(0, Math.min(999, Math.round(raw))) : 0;
+      if (next === (Number(ramadhanQadha.value.total) || 0)) {
+        ramadhanQadhaInput.value = next;
+        return;
+      }
+      ramadhanQadhaSaving.value = true;
+      try {
+        const out = await api('profile.save', { ramadhanQadhaTotal: next });
+        if (out && out.profile) state.profile = out.profile;
+        if (out && out.ramadhanQadha) state.ramadhanQadha = out.ramadhanQadha;
+        if (out && out.qadha) state.qadha = out.qadha;
+        ramadhanQadhaInput.value = next;
+        toast(next ? `Rencana qadha Ramadhan ${next} hari` : 'Rencana qadha Ramadhan dihapus');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        ramadhanQadhaSaving.value = false;
+      }
+    }
 
     async function setFastingTarget(value) {
       if (fastingTargetSaving.value) return;
@@ -163,6 +203,8 @@ export const DashboardView = {
       try {
         const out = await api('profile.save', { fastingTarget: next });
         if (out && out.profile) state.profile = out.profile;
+        if (out && out.ramadhanQadha) state.ramadhanQadha = out.ramadhanQadha;
+        if (out && out.qadha) state.qadha = out.qadha;
         toast(next ? `Target puasa ${next} hari/minggu` : 'Target puasa dihapus');
       } catch (err) {
         alertError(err);
@@ -192,6 +234,8 @@ export const DashboardView = {
         const entry = (out && out.entry) || { date, type, status };
         state.fasting = entry;
         if (out && out.week) state.fastingWeek = out.week;
+        if (out && out.ramadhanQadha) state.ramadhanQadha = out.ramadhanQadha;
+        if (out && out.qadha) state.qadha = out.qadha;
         offer =
           status === 'puasa' &&
           entry.type === 'qadha' &&
@@ -326,6 +370,11 @@ export const DashboardView = {
       fastingWeekRangeLabel,
       fastingTargetPct,
       fastingTargetStatus,
+      ramadhanQadha,
+      ramadhanQadhaInput,
+      ramadhanQadhaSaving,
+      ramadhanQadhaStatus,
+      saveRamadhanQadha,
       setFastingTarget,
       saveFastingHome,
       next,
@@ -968,6 +1017,9 @@ export const LaporanView = {
         ...(r.fasting && r.fasting.target
           ? [`Target puasa: ${r.fasting.target} hari/minggu · capaian ${r.fasting.weeksAchieved}/${r.fasting.weeks} minggu`]
           : []),
+        ...(r.fasting && r.fasting.qadhaRamadhan && r.fasting.qadhaRamadhan.total
+          ? [`Qadha Ramadhan: ${r.fasting.qadhaRamadhan.done}/${r.fasting.qadhaRamadhan.total} hari · sisa ${r.fasting.qadhaRamadhan.remaining} hari`]
+          : []),
         ...(fastingTypeSummary.value ? [`Jenis puasa: ${fastingTypeSummary.value}`] : []),
         `Streak sholat: ${r.streak} hari`
       ];
@@ -1331,6 +1383,8 @@ export const KalenderView = {
         data.value = { ...data.value, fastings: { ...(data.value.fastings || {}), [entry.date]: entry } };
         if (entry.date === today) state.fasting = entry;
         if (out && out.week) state.fastingWeek = out.week;
+        if (out && out.ramadhanQadha) state.ramadhanQadha = out.ramadhanQadha;
+        if (out && out.qadha) state.qadha = out.qadha;
         offer =
           status === 'puasa' &&
           entry.type === 'qadha' &&

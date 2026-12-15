@@ -96,7 +96,8 @@ var ROUTES = {
       quran: quranSummary_(user, profile),
       dhikr: dhikrSummary_(user, profile),
       sunnah: sunnahCounts_(user, today),
-      qadha: qadhaList_(user),
+      qadha: qadhaList_(user, profile),
+      ramadhanQadha: ramadhanQadha_(user, profile),
       fasting: fastingEntry_(user, today),
       fastingWeek: fastingWeek_(user, today),
       hafalan: hafalanList_(user),
@@ -342,7 +343,11 @@ var ROUTES = {
 
   'profile.save': function (payload, user) {
     var row = saveProfile_(user, payload);
-    return { profile: profileDto_(row) };
+    return {
+      profile: profileDto_(row),
+      ramadhanQadha: ramadhanQadha_(user, row),
+      qadha: qadhaList_(user, row)
+    };
   },
 
   'journal.save': function (payload, user) {
