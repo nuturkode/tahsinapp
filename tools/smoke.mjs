@@ -146,6 +146,7 @@ const checks = [];
 checks.push(['mount', !!app && app.children.length > 0]);
 checks.push(['greeting', /Assalamualaikum/i.test(text())]);
 checks.push(['jadwal', /\d{2}:\d{2}/.test(text())]);
+checks.push(['puasa-beranda', /puasa hari ini\s*(?:belum dicatat|berpuasa|batal puasa)/i.test(text())]);
 
 const routes = [
   ['sholat', ['Jadwal sholat', 'Sholat sunnah', 'Qadha']],
@@ -166,6 +167,7 @@ for (const [route, needles] of routes) {
   const view = text().toLowerCase();
   checks.push([route, needles.every((n) => view.includes(n.toLowerCase()))]);
   if (route === 'laporan') {
+    checks.push(['laporan-puasa', /puasa harian\s*\d+\s*hari/i.test(text())]);
     checks.push(['charts', app.querySelectorAll('svg[data-chart]').length >= 3]);
     checks.push(['monthly-card', app.querySelectorAll('canvas').length > 0]);
     checks.push(['share-buttons', view.includes('unduh png') && view.includes('salin teks') && view.includes('cetak/pdf')]);
