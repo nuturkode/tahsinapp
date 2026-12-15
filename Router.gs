@@ -94,7 +94,6 @@ var ROUTES = {
       marks: marksFor_(user, today),
       streak: stats.streak,
       quran: quranSummary_(user, profile),
-      quranWeek: quranWeek_(user, today),
       dhikr: dhikrSummary_(user, profile),
       sunnah: sunnahCounts_(user, today),
       qadha: qadhaList_(user, profile),
@@ -184,8 +183,7 @@ var ROUTES = {
 
     return {
       log: { date: date, surah: surah, ayahFrom: row.ayah_from, ayahTo: row.ayah_to, pages: pages, mode: mode },
-      summary: quranSummary_(user, profile),
-      week: quranWeek_(user, todayISO_())
+      summary: quranSummary_(user, profile)
     };
   },
 

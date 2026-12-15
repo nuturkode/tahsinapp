@@ -513,10 +513,7 @@ function khatamPlan(profile, totalPages) {
 function quranWeek(db, date) {
   const from = weekStartISO(date || todayISO());
   const to = addDaysISO(from, 6);
-  let pages = 0;
-  (db.quran || []).forEach((log) => {
-    if (log.date >= from && log.date <= to) pages += Number(log.pages) || 0;
-  });
+  const pages = (db.quran || []).reduce((sum, log) => sum + (log.date >= from && log.date <= to ? Number(log.pages) || 0 : 0), 0);
   return { from, to, pages };
 }
 
@@ -524,19 +521,15 @@ function quranWeeklySummary(db, from, to, target) {
   const weeklyTarget = Math.max(0, Math.min(420, Math.round(Number(target) || 0)));
   const summary = { target: weeklyTarget, weeks: 0, weeksAchieved: 0 };
   if (!weeklyTarget) return summary;
-  const pagesByDate = {};
-  (db.quran || []).forEach((log) => {
-    pagesByDate[log.date] = (pagesByDate[log.date] || 0) + (Number(log.pages) || 0);
-  });
   const buckets = {};
-  for (let day = from; day <= to; day = addDaysISO(day, 1)) {
-    const key = weekStartISO(day);
-    if (buckets[key] === undefined) buckets[key] = 0;
-    if (pagesByDate[day]) buckets[key] += pagesByDate[day];
-  }
-  const keys = Object.keys(buckets);
-  summary.weeks = keys.length;
-  summary.weeksAchieved = keys.filter((key) => buckets[key] >= weeklyTarget).length;
+  for (let day = from; day <= to; day = addDaysISO(day, 1)) buckets[weekStartISO(day)] = 0;
+  (db.quran || []).forEach((log) => {
+    if (log.date < from || log.date > to) return;
+    const key = weekStartISO(log.date);
+    buckets[key] = (buckets[key] || 0) + (Number(log.pages) || 0);
+  });
+  summary.weeks = Object.keys(buckets).length;
+  summary.weeksAchieved = Object.keys(buckets).filter((key) => buckets[key] >= weeklyTarget).length;
   return summary;
 }
 
@@ -551,6 +544,7 @@ function quranSummary(db, profile) {
     totalPages,
     khatamPct: Math.min(100, Math.round((totalPages / 604) * 100)),
     khatam: khatamPlan(profile, totalPages),
+    week: quranWeek(db, today),
     lastLog: logs.length ? logs[logs.length - 1] : null
   };
 }
@@ -1029,7 +1023,6 @@ export async function mockApi(action, payload = {}) {
         marks: db.marks[today] || {},
         streak: computeStreak(db.marks),
         quran: quranSummary(db, profile),
-        quranWeek: quranWeek(db, today),
         dhikr: dhikrSummary(db, profile),
         sunnah: sunnahCounts(db, today),
         qadha: qadhaList(db),
@@ -1071,7 +1064,7 @@ export async function mockApi(action, payload = {}) {
       };
       db.quran.push(log);
       save(db);
-      return { log, summary: quranSummary(db, profile), week: quranWeek(db, today) };
+      return { log, summary: quranSummary(db, profile) };
     }
     case 'quran.logs':
       return { logs: (db.quran || []).slice(-12).reverse() };

@@ -262,6 +262,7 @@ function quranSummary_(user, profile) {
     totalPages: totalPages,
     khatamPct: Math.min(100, Math.round((totalPages / 604) * 100)),
     khatam: khatamPlan_(profile, totalPages),
+    week: quranWeek_(user, today),
     lastLog: last
   };
 }
