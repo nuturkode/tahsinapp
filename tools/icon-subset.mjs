@@ -1,8 +1,8 @@
 /**
  * Daftar ikon Material Symbols Rounded yang benar-benar dipakai aplikasi.
  *
- * Font ikon penuh berukuran ±3 MB; dengan `icon_names` Google Fonts hanya
- * mengirim ±33 KB. Tambahkan nama ikon di sini (urut abjad, huruf kecil) setiap
+ * Font ikon penuh berukuran ±3 MB; dengan `icon_names` dan sumbu variabel
+ * terkunci, Google Fonts hanya mengirim ±8 KB. Tambahkan nama ikon di sini (urut abjad, huruf kecil) setiap
  * kali memakai ikon baru — `npm run check` akan gagal bila ada ikon di src/js
  * yang belum terdaftar.
  */

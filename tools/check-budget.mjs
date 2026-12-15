@@ -16,9 +16,9 @@ import { join } from 'node:path';
 import { MATERIAL_ICONS } from './icon-subset.mjs';
 
 /* Batas total isi dist/ (app.js + styles.css + index.html + lain-lain).
- * Sekarang ±341 KB (termasuk manifest, service worker, dan ikon PWA); beri
- * ruang tumbuh, tetapi cukup ketat untuk menangkap library besar atau font
- * penuh yang tanpa sengaja masuk lagi. */
+ * Sekarang ±318 KB (termasuk manifest, service worker, dan ikon PWA); sisa
+ * ±32 KB untuk ruang tumbuh, tetapi tetap cukup ketat untuk menangkap library
+ * besar atau font penuh yang tanpa sengaja masuk lagi. */
 const DIST_BUDGET_KB = 350;
 const DIST_BUDGET_BYTES = DIST_BUDGET_KB * 1024;
 

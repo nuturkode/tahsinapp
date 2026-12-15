@@ -12,7 +12,10 @@ import { MATERIAL_ICONS } from './icon-subset.mjs';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const AXES = 'opsz,wght,FILL,GRAD@20..48,300..600,0..1,0';
+/* Tiga sumbu dikunci ke nilai yang dipakai CSS (opsz 24, wght 500, GRAD 0);
+ * hanya FILL yang bervariasi (0/1). Tanpa penguncian ini Google Fonts mengirim
+ * font ±33 KB; dengan penguncian ±8 KB, tampilan ikon tetap sama. */
+const AXES = 'opsz,wght,FILL,GRAD@24,500,0..1,0';
 const CSS_URL =
   'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:' +
   AXES +
