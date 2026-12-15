@@ -183,19 +183,39 @@ async function callApi(action, payload) {
 /* ------------------------------------------------- antrean simpan gagal */
 /* Simpan yang gagal karena jaringan (sinyal lemah/offline) disimpan dulu di
  * localStorage lalu dikirim ulang berurutan saat koneksi kembali atau aplikasi
- * dibuka lagi. Kesalahan validasi/izin dari server tidak diantrekan. */
+ * dibuka lagi. Kesalahan validasi/izin dari server tidak diantrekan.
+ * Hanya aksi idempoten yang boleh diantrekan: server menulis ulang data dengan
+ * kunci tetap (user|tanggal|jenis) sehingga pengiriman ulang tidak menggandakan
+ * data. Aksi yang membuat baris baru (quran.log, hafalan.save, target.create,
+ * target.mission.add, family.invite) atau mengubah angka relatif (qadha.adjust,
+ * hafalan.review, target.mission.toggle) tidak diantrekan; kegagalannya tampil
+ * sebagai pesan galat biasa. */
 const QUEUE_KEY = 'ibadahku.queue.v1';
 const QUEUE_LIMIT = 50;
+const QUEUEABLE_ACTIONS = [
+  'prayer.mark',
+  'dhikr.log',
+  'sunnah.mark',
+  'ramadhan.save',
+  'profile.save',
+  'journal.save'
+];
 let flushing = false;
 
 function isNetworkError(err) {
   return Boolean(err && err.code === 'NETWORK');
 }
 
+function isQueueable(action) {
+  return QUEUEABLE_ACTIONS.indexOf(action) >= 0;
+}
+
 function readQueue() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(QUEUE_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((item) => item && typeof item.action === 'string') : [];
+    return Array.isArray(raw)
+      ? raw.filter((item) => item && typeof item.action === 'string' && isQueueable(item.action))
+      : [];
   } catch (err) {
     return [];
   }
@@ -265,7 +285,7 @@ export async function flushQueue() {
 
 /** Daftarkan service worker (hanya versi statis) + siapkan antrean offline. */
 export function initOffline() {
-  state.queue = readQueue().length;
+  writeQueue(readQueue());
   if (typeof window === 'undefined') return;
   window.addEventListener('online', () => {
     flushQueue();
@@ -284,7 +304,7 @@ export async function api(action, payload = {}) {
     try {
       out = await callApi(action, payload);
     } catch (err) {
-      if (kind === 'save' && isNetworkError(err)) {
+      if (isQueueable(action) && isNetworkError(err)) {
         enqueueSave(action, payload);
         throw {
           code: 'QUEUED',
