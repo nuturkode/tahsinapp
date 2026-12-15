@@ -28,8 +28,9 @@ function api(action, payloadJson) {
     var data = handler(payload, user) || {};
     var ms = Date.now() - started;
     // Menulis baris audit di setiap request menambah satu tulis sheet yang
-    // lambat; cukup catat yang lambat atau gagal.
-    if (ms >= AUDIT_SLOW_MS_) audit_(user, name, ms, true, '');
+    // lambat; cukup catat yang lambat atau gagal. `perf.report` sendiri sudah
+    // menulis barisnya, jadi jangan diaudit dua kali.
+    if (ms >= AUDIT_SLOW_MS_ && name !== 'perf.report') audit_(user, name, ms, true, '');
     return envelope_(data, ms);
   } catch (err) {
     var msFail = Date.now() - started;
@@ -44,6 +45,23 @@ function api(action, payloadJson) {
 }
 
 var ROUTES = {
+  /**
+   * Instrumentasi ringan dari perangkat pengguna (frontend mengambil sampel
+   * 1 dari 4 panggilan bootstrap/simpan). Masuk ke AuditLog yang sama:
+   * action `perf.bootstrap` / `perf.save`, ms = durasi di perangkat termasuk
+   * jaringan (ms), err = `op=<aksi asli>;server=<ms di server>`.
+   * Untuk p95: saring baris AuditLog berawalan `perf.` lalu hitung persentil kolom ms.
+   */
+  'perf.report': function (payload, user) {
+    var kind = String(payload.kind || '');
+    if (kind !== 'bootstrap' && kind !== 'save') throw userError_('BAD_PAYLOAD', 'Jenis pengukuran tidak dikenali.');
+    var op = clean_(payload.action || '', 40);
+    var clientMs = Math.round(clamp_(payload.ms, 0, 60000, 0));
+    var serverMs = Math.round(clamp_(payload.serverMs, 0, 60000, 0));
+    audit_(user, 'perf.' + kind, clientMs, true, 'op=' + op + ';server=' + serverMs);
+    return { recorded: true };
+  },
+
   bootstrap: function (payload, user) {
     var profile = getProfile_(user);
     var today = todayISO_();

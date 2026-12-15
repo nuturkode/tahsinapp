@@ -441,7 +441,7 @@ Total realistis **±4–6 minggu** untuk satu pengembang sambil mengerjakan hal 
 **Strategi verifikasi (tanpa framework berat):**
 1. `tests/manual-checklist.md` — setiap aksi API diuji via `curl` (deployment `/exec`) + via UI.
 2. `Utils.test()` di GAS: tanggal WIB, parsing ISO, streak lintas bulan/tahun, batas `hijri_adj`, perhitungan persentase (0 pembagi), validasi enum.
-3. Uji kuota: jalankan `bootstrap` 100× berurutan, catat waktu (`AuditLog`) — pastikan < 2 s rata-rata dan tidak menyentuh `UrlFetch` (cache hit).
+3. Uji kuota: jalankan `bootstrap` 100× berurutan, catat waktu (`AuditLog`) — pastikan < 2 s rata-rata dan tidak menyentuh `UrlFetch` (cache hit). **Data lapangan (p95):** frontend mengirim sampel 1 dari 4 panggilan `bootstrap`/simpan ke aksi `perf.report`; server menulisnya ke `AuditLog` dengan `action` `perf.bootstrap`/`perf.save`, `ms` = durasi di perangkat (termasuk jaringan), dan `err` = `op=<aksi>;server=<ms server>`. Hitung p95 dengan menyaring baris `AuditLog` berawalan `perf.` lalu mengambil persentil kolom `ms`. Laju sampel diatur di `PERF_SAMPLE` (`src/js/core.js`).
 4. Uji isolasi: dua akun berbeda → pastikan data tidak bocor (bandingkan respons `stats.summary`).
 5. Uji offline/timeout: matikan jaringan → tampilkan cache `localStorage` + banner "data mungkin belum terbaru".
 

@@ -122,7 +122,7 @@ function gasCall(action, payload) {
           reject({ code: 'PARSE', message: 'Respons server tidak valid.' });
           return;
         }
-        out && out.ok ? resolve(out.data) : reject((out && out.error) || { code: 'ERR', message: 'Permintaan gagal.' });
+        out && out.ok ? resolve({ data: out.data, meta: out.meta || null }) : reject((out && out.error) || { code: 'ERR', message: 'Permintaan gagal.' });
       })
       .withFailureHandler((err) =>
         reject({ code: 'NETWORK', message: (err && err.message) || 'Koneksi ke server gagal. Coba lagi.' })
@@ -140,10 +140,54 @@ async function mockCall(action, payload) {
   return mockHandler(action, payload);
 }
 
+/* ------------------------------------------------- ukur durasi (sampel) */
+/* 1 dari 4 panggilan bootstrap/simpan dilaporkan ke log audit (action
+ * `perf.bootstrap` / `perf.save`) supaya prioritas backend berikutnya memakai
+ * data lapangan (p95), bukan dugaan. Laporan dikirim di belakang layar, tanpa
+ * indikator loading, dan tidak pernah mengganggu alur utama. */
+const PERF_SAMPLE = 0.25;
+const SAVE_ACTION_RE = /\.(save|mark|log|invite|respond|remove|create|add|toggle|adjust|review)$/;
+
+function perfKind(action) {
+  if (action === 'bootstrap') return 'bootstrap';
+  if (SAVE_ACTION_RE.test(action)) return 'save';
+  return '';
+}
+
+function reportPerf(action, kind, clientMs, serverMs) {
+  const payload = { action, kind, ms: Math.round(clientMs), serverMs: Math.round(Number(serverMs) || 0) };
+  try {
+    if (gasRunner()) {
+      gasRunner()
+        .withSuccessHandler(function () {})
+        .withFailureHandler(function () {})
+        .api('perf.report', JSON.stringify(payload));
+    } else {
+      mockCall('perf.report', payload).catch(function () {});
+    }
+  } catch (err) {
+    /* pengukuran tidak boleh menggagalkan permintaan */
+  }
+}
+
 export async function api(action, payload = {}) {
   state.loading++;
+  const kind = perfKind(action);
+  const started = performance.now();
   try {
-    return gasRunner() ? await gasCall(action, payload) : await mockCall(action, payload);
+    let result;
+    let meta = null;
+    if (gasRunner()) {
+      const out = await gasCall(action, payload);
+      result = out.data;
+      meta = out.meta;
+    } else {
+      result = await mockCall(action, payload);
+    }
+    if (kind && Math.random() < PERF_SAMPLE) {
+      reportPerf(action, kind, performance.now() - started, meta && meta.ms);
+    }
+    return result;
   } finally {
     state.loading = Math.max(0, state.loading - 1);
   }

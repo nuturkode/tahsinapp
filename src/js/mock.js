@@ -1109,6 +1109,8 @@ export async function mockApi(action, payload = {}) {
       const month = Number(payload.month) || new Date().getMonth() + 1;
       return exportCSV(db, year, month);
     }
+    case 'perf.report':
+      return { recorded: true };
     case 'reset.demo': {
       window.localStorage.removeItem(KEY);
       return { ok: true };
