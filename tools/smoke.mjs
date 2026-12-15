@@ -211,9 +211,18 @@ function clickButton(label) {
 }
 
 await goRoute('kalender');
+const fastingType = app.querySelector('#fasting-type');
+const sunnahOption = fastingType && [...fastingType.options].find((o) => o.textContent.trim() === 'Puasa sunnah lain');
+if (fastingType && sunnahOption) {
+  fastingType.value = sunnahOption.value;
+  fastingType.dispatchEvent(new win.Event('change', { bubbles: true }));
+}
 const clickedPuasa = clickButton('Puasa');
 await wait(600);
-checks.push(['puasa-catat-demo', clickedPuasa && /tersimpan:\s*puasa sunnah lain\s*·\s*berpuasa/i.test(text())]);
+checks.push([
+  'puasa-catat-demo',
+  Boolean(sunnahOption) && clickedPuasa && /tersimpan:\s*puasa sunnah lain\s*·\s*berpuasa/i.test(text())
+]);
 
 await goRoute('beranda', 500);
 checks.push(['puasa-beranda-berpuasa', /puasa hari ini\s*berpuasa\s*·\s*puasa sunnah lain/i.test(text())]);
