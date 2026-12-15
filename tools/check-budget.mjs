@@ -69,7 +69,9 @@ for (const file of htmlFiles) {
     if (m) refs.push({ file, url: m[1] });
   }
 }
-const js = readFileSync('dist/app.js', 'utf8');
+/* build-js menulis "://" sebagai ":\/\/" agar aman dari bug HtmlService;
+ * kembalikan dulu supaya URL CDN tetap ikut diperiksa. */
+const js = readFileSync('dist/app.js', 'utf8').replaceAll(String.raw`:\/\/`, '://');
 for (const m of js.matchAll(/https?:\/\/[^"'`\\\s)]+/g)) refs.push({ file: 'dist/app.js', url: m[0] });
 
 /* Bukan aset yang diunduh: tautan bagikan, namespace XML/SVG, dan tautan

@@ -7,6 +7,7 @@
  *
  * Jalankan: npm run build:js
  */
+import { readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { compile } from '@vue/compiler-dom';
 import * as tpls from '../src/js/templates.js';
@@ -73,5 +74,13 @@ await build({
   plugins: [vueTemplatesPlugin],
   logLevel: 'error'
 });
+
+/* Bug HtmlService Apps Script: "//" di dalam template literal (backtick)
+ * dianggap awal komentar baris, sehingga sisa baris terhapus saat halaman
+ * disajikan lewat Apps Script. Tulis "://" sebagai ":\/\/" agar tidak ada
+ * "//" mentah; nilainya tetap sama di string, template literal, dan regex. */
+const bundle = readFileSync('dist/app.js', 'utf8');
+const safeBundle = bundle.split('://').join(String.raw`:\/\/`);
+if (safeBundle !== bundle) writeFileSync('dist/app.js', safeBundle);
 
 console.log('dist/app.js siap (Vue runtime + template terkompilasi)');
