@@ -14,14 +14,20 @@ function installTriggers_() {
     .onWeekDay(ScriptApp.WeekDay.MONDAY)
     .atHour(6)
     .create();
+  ScriptApp.newTrigger('backupWeeklyJob_')
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.SUNDAY)
+    .atHour(3)
+    .nearMinute(30)
+    .create();
 
-  return 'Trigger dipasang: dailyCalendarJob_ (04:10) & weeklyReportJob_ (Senin 06:00).';
+  return 'Trigger dipasang: dailyCalendarJob_ (04:10), weeklyReportJob_ (Senin 06:00) & backupWeeklyJob_ (Minggu 03:30).';
 }
 
 function removeTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
     var fn = trigger.getHandlerFunction();
-    if (fn === 'dailyCalendarJob_' || fn === 'weeklyReportJob_') ScriptApp.deleteTrigger(trigger);
+    if (fn === 'dailyCalendarJob_' || fn === 'weeklyReportJob_' || fn === 'backupWeeklyJob_') ScriptApp.deleteTrigger(trigger);
   });
   return 'Trigger IbadahKu dihapus.';
 }

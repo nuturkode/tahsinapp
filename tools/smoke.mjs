@@ -127,7 +127,7 @@ const routes = [
   ['ramadhan', ['Imsakiyah', 'Ramadhan']],
   ['keluarga', ['Grup keluarga', 'Undang', 'Anggota']],
   ['target', ['Target bersama', 'Misi hafalan', 'Buat target']],
-  ['pengaturan', ['Simpan pengaturan']]
+  ['pengaturan', ['Simpan pengaturan', 'Cadangan data', 'Unduh cadangan JSON', 'Impor cadangan JSON']]
 ];
 
 for (const [route, needles] of routes) {

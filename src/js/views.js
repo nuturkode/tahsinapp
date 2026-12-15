@@ -14,6 +14,7 @@ import {
   renderChart,
   chartBase,
   downloadCSV,
+  downloadJSON,
   toast,
   alertError,
   confirmAction,
@@ -1483,6 +1484,8 @@ export const PengaturanView = {
     const cityQuery = ref('');
     const cities = ref([]);
     const saving = ref(false);
+    const exporting = ref(false);
+    const importing = ref(false);
 
     const filteredCities = computed(() => {
       const q = cityQuery.value.trim().toUpperCase();
@@ -1539,7 +1542,87 @@ export const PengaturanView = {
       }
     }
 
-    return { state, form, showCity, cityQuery, cities, saving, filteredCities, openCity, pickCity, save, reset, palettes: CARD_PALETTES };
+    async function exportBackup() {
+      if (state.demo) return;
+      exporting.value = true;
+      try {
+        const data = await api('backup.export');
+        downloadJSON(`ibadahku-cadangan-${todayISO()}.json`, data);
+        toast('Cadangan JSON diunduh');
+      } catch (err) {
+        alertError(err);
+      } finally {
+        exporting.value = false;
+      }
+    }
+
+    function pickImport() {
+      if (state.demo) return;
+      const input = document.getElementById('backup-file');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+
+    async function importBackup(ev) {
+      const input = ev && ev.target;
+      const file = input && input.files && input.files[0];
+      if (input) input.value = '';
+      if (!file) return;
+      if (file.size > 20 * 1024 * 1024) {
+        alertError({ message: 'Berkas cadangan terlalu besar (maksimal 20 MB).' });
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch (err) {
+        alertError({ message: 'Berkas cadangan bukan JSON yang valid.' });
+        return;
+      }
+      if (!parsed || parsed.format !== 'ibadahku-backup') {
+        alertError({ message: 'Berkas ini bukan cadangan IbadahKu.' });
+        return;
+      }
+      const ok = await confirmAction({
+        title: 'Impor cadangan?',
+        text: 'Semua data di Google Sheets akan diganti dengan isi cadangan. Data saat ini tidak bisa dikembalikan.',
+        confirm: 'Ya, impor',
+        danger: true
+      });
+      if (!ok) return;
+      importing.value = true;
+      try {
+        const out = await api('backup.import', { data: parsed });
+        applyBootstrap(await api('bootstrap'), true);
+        applyThemeSafe((state.profile && state.profile.theme) || 'light');
+        toast(`${(out && out.rows) || 0} baris dipulihkan`);
+      } catch (err) {
+        alertError(err);
+      } finally {
+        importing.value = false;
+      }
+    }
+
+    return {
+      state,
+      form,
+      showCity,
+      cityQuery,
+      cities,
+      saving,
+      exporting,
+      importing,
+      filteredCities,
+      openCity,
+      pickCity,
+      save,
+      reset,
+      exportBackup,
+      pickImport,
+      importBackup,
+      palettes: CARD_PALETTES
+    };
   }
 };
 

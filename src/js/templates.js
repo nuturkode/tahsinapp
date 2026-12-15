@@ -1563,6 +1563,24 @@ export const tplPengaturan = /* html */ `
     <p class="mt-2 text-[10px] text-muted">Berlaku setelah menekan Simpan pengaturan. Pratinjau langsung ada di halaman Laporan.</p>
   </section>
 
+  <section class="card space-y-3 px-4 py-4">
+    <div>
+      <h2 class="text-sm font-bold">Cadangan data</h2>
+      <p class="mt-0.5 text-[11px] leading-relaxed text-muted">Salinan otomatis mingguan disimpan di folder Drive <span class="font-semibold">IbadahKu/backup</span>. Aplikasi menyimpan 8 salinan terakhir.</p>
+    </div>
+    <div class="grid gap-2 sm:grid-cols-2">
+      <button type="button" class="btn-ghost w-full" :disabled="state.demo || exporting" @click="exportBackup">
+        <span class="material-symbols-rounded !text-[18px]">download</span>{{ exporting ? 'Menyiapkan…' : 'Unduh cadangan JSON' }}
+      </button>
+      <button type="button" class="btn-ghost w-full" :disabled="state.demo || importing" @click="pickImport">
+        <span class="material-symbols-rounded !text-[18px]">history</span>{{ importing ? 'Memulihkan…' : 'Impor cadangan JSON' }}
+      </button>
+    </div>
+    <input id="backup-file" type="file" accept=".json,application/json" class="hidden" @change="importBackup" />
+    <p v-if="state.demo" class="text-[10px] text-muted">Cadangan JSON tersedia setelah aplikasi terhubung ke Google Sheets.</p>
+    <p v-else class="text-[10px] text-muted">Impor akan mengganti semua isi Google Sheets dengan isi berkas cadangan.</p>
+  </section>
+
   <section class="card px-4 py-4">
     <h2 class="text-sm font-bold">Tentang</h2>
     <ul class="mt-2 space-y-1 text-xs leading-relaxed text-muted">

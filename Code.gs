@@ -38,7 +38,7 @@ function setup() {
   return 'Database siap' + (email ? ' untuk ' + email : '') + ': ' + ss.getUrl();
 }
 
-/** Jalankan sekali untuk pengingat harian (Google Calendar) + laporan mingguan. */
+/** Jalankan sekali untuk pengingat harian (Google Calendar), laporan mingguan, dan cadangan mingguan Drive. */
 function setupTriggers() {
   return installTriggers_();
 }
@@ -46,4 +46,9 @@ function setupTriggers() {
 /** Hapus trigger yang dipasang aplikasi. */
 function removeTriggers() {
   return removeTriggers_();
+}
+
+/** Jalankan dari editor untuk membuat salinan cadangan sekarang (uji atau manual). */
+function backupNow() {
+  return createBackupCopy_();
 }

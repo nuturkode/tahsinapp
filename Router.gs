@@ -323,6 +323,14 @@ var ROUTES = {
     return getJournal_(user, payload);
   },
 
+  'backup.export': function () {
+    return exportAllSheets_();
+  },
+
+  'backup.import': function (payload) {
+    return importAllSheets_(payload && payload.data);
+  },
+
   'export.month': function (payload, user) {
     var profile = getProfile_(user);
     var year = clamp_(payload.year, 2000, 2100, Number(todayISO_().slice(0, 4)));
