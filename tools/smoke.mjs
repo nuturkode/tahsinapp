@@ -194,6 +194,44 @@ for (const [route, needles] of routes) {
   }
 }
 
+/* Alur puasa interaktif di mode demo: catat, cek ringkasan, lalu tandai batal. */
+async function goRoute(route, delay = 650) {
+  win.location.hash = '#/' + route;
+  win.dispatchEvent(new win.Event('hashchange'));
+  await wait(delay);
+}
+
+function clickButton(label) {
+  const btn = [...app.querySelectorAll('button')].find(
+    (b) => (b.textContent || '').replace(/\s+/g, ' ').trim() === label
+  );
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+
+await goRoute('kalender');
+const clickedPuasa = clickButton('Puasa');
+await wait(600);
+checks.push(['puasa-catat-demo', clickedPuasa && /tersimpan:\s*puasa sunnah lain\s*·\s*berpuasa/i.test(text())]);
+
+await goRoute('beranda', 500);
+checks.push(['puasa-beranda-berpuasa', /puasa hari ini\s*berpuasa\s*·\s*puasa sunnah lain/i.test(text())]);
+
+await goRoute('laporan', 900);
+checks.push([
+  'puasa-laporan-1hari',
+  /puasa harian\s*1 hari/i.test(text()) && /jenis puasa\s*puasa sunnah lain 1/i.test(text())
+]);
+
+await goRoute('kalender');
+const clickedBatal = clickButton('Batal');
+await wait(600);
+checks.push(['puasa-catat-batal', clickedBatal && /tersimpan:\s*puasa sunnah lain\s*·\s*batal/i.test(text())]);
+
+await goRoute('laporan', 900);
+checks.push(['puasa-laporan-batal', /puasa harian\s*0 hari\s*·\s*1 batal/i.test(text())]);
+
 let failed = 0;
 for (const [name, ok] of checks) {
   console.log(`${ok ? '✓' : '✗'} ${name}`);
